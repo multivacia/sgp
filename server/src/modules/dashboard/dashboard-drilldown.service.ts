@@ -11,10 +11,35 @@ import {
 } from '../conveyor-progress/conveyor-progress.repository.js'
 
 export type DashboardDrillView = 'operational' | 'executive'
-export type DashboardDrillScope = OperationalBucket | 'ativas'
+export type DashboardOperationalDrillScope = Exclude<OperationalBucket, 'em_execucao'> | 'a_iniciar' | 'em_andamento'
+export type DashboardDrillScope = DashboardOperationalDrillScope | 'ativas'
+
+/** Exclusivo do novo Dashboard: separa a produção liberada da produção iniciada.
+ * Mantém a precedência de atraso do painel existente, sem dupla contagem. */
+export function getDashboardOperationalDrillScope(row: ConveyorRowForBucket, now = new Date()): DashboardOperationalDrillScope {
+  const bucket = getOperationalBucketForConveyor(row.operational_status, row.estimated_deadline, now)
+  return bucket === 'em_execucao'
+    ? (row.operational_status === 'A_INICIAR' ? 'a_iniciar' : 'em_andamento')
+    : bucket
+}
+
+export function countDashboardOperationalDrillScopes(rows: ConveyorRowForBucket[], now = new Date()): Record<DashboardOperationalDrillScope, number> {
+  const counts: Record<DashboardOperationalDrillScope, number> = {
+    em_elaboracao: 0, aguardando_planejamento: 0, em_planejamento: 0,
+    a_iniciar: 0, em_andamento: 0, em_atraso: 0, finalizadas: 0, canceladas: 0,
+  }
+  for (const row of rows) counts[getDashboardOperationalDrillScope(row, now)]++
+  return counts
+}
+
+export async function serviceDashboardOperationalDrillSummary(pool: pg.Pool) {
+  const rows = await listConveyorsForDashboard(pool)
+  const now = new Date()
+  return { counts: countDashboardOperationalDrillScopes(rows, now), generatedAt: now.toISOString() }
+}
 export const DRILL_PAGE_SIZE = 30
 
-/** Mesma classificação do Dashboard; gerencial restringe apenas as concluídas ao período. */
+/** Operacional usa a mesma classificação do resumo novo; gerencial mantém as regras existentes. */
 export function filterDashboardDrillConveyors(
   rows: ConveyorRowForBucket[], view: DashboardDrillView, scope: DashboardDrillScope,
   completedIds: ReadonlySet<string>, now = new Date(),
@@ -24,6 +49,7 @@ export function filterDashboardDrillConveyors(
     if (view === 'executive' && scope === 'finalizadas') {
       return row.operational_status === 'FINALIZADA' && completedIds.has(row.id)
     }
+    if (view === 'operational') return getDashboardOperationalDrillScope(row, now) === scope
     return getOperationalBucketForConveyor(row.operational_status, row.estimated_deadline, now) === scope
   }).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR') || a.id.localeCompare(b.id))
 }

@@ -7,7 +7,7 @@ import {
   getOperationalDashboard,
 } from './dashboard.controller.js'
 
-import { getDashboardDrillDown } from './dashboard-drilldown.controller.js'
+import { getDashboardDrillDown, getDashboardOperationalDrillSummary } from './dashboard-drilldown.controller.js'
 
 export function dashboardRouter(): Router {
   const r = Router()
@@ -22,6 +22,12 @@ export function dashboardRouter(): Router {
     requireAuth(),
     requirePermission('dashboard.view_executive'),
     asyncRoute(getExecutiveDashboard),
+  )
+  r.get(
+    '/dashboard/operational/drill-summary',
+    requireAuth(),
+    requirePermission('dashboard.view_operational'),
+    asyncRoute(getDashboardOperationalDrillSummary),
   )
   // As horas e os apontamentos analíticos já exigem conveyors.create na Evolução.
   r.get(

@@ -1,21 +1,26 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
+import { useColorTheme } from '../../lib/theme/useColorTheme'
+import { resolveDashboardChartTheme } from '../../components/dashboard/charts/dashboardChartTheme'
 import { PageCanvas } from '../../components/ui/PageCanvas'
 import { DashboardDateRangeFilter } from '../../components/dashboard/DashboardDateRangeFilter'
 import { useAuth } from '../../lib/use-auth'
 import { OPERATIONAL_BUCKET_LABELS } from '../../lib/backlog/operationalBuckets'
 import { formatHumanMinutes } from '../../lib/formatters'
 import { readStoredDashboardDateRange, persistDashboardDateRange, type DashboardDateRange } from '../../lib/dashboard/dashboardDateRange'
-import { fetchOperationalDashboard, fetchExecutiveDashboard, fetchDashboardDrillDown, type DashboardDrillScope, type DashboardDrillPage } from '../../services/dashboard/dashboardApiService'
+import { fetchDashboardOperationalDrillSummary, fetchExecutiveDashboard, fetchDashboardDrillDown, type DashboardOperationalDrillScope, type DashboardDrillScope, type DashboardDrillPage } from '../../services/dashboard/dashboardApiService'
 import { buildDashboardDrillNodes, expandableDrillIds, visibleDrillRows, type DrillNode } from './dashboardDrillDownModel'
-import type { OperationalBucketKey } from '../../domain/dashboard/dashboard.types'
 
 type View = 'operational' | 'executive'
 type Mode = 'graph' | 'tree'
 type Category = { key: DashboardDrillScope; label: string; value: number }
-const order: OperationalBucketKey[] = ['em_atraso', 'aguardando_planejamento', 'em_planejamento', 'em_execucao', 'em_elaboracao', 'finalizadas', 'canceladas']
+const order: DashboardOperationalDrillScope[] = ['em_elaboracao', 'aguardando_planejamento', 'em_planejamento', 'a_iniciar', 'em_andamento', 'em_atraso', 'finalizadas', 'canceladas']
+const labels: Record<DashboardDrillScope, string> = {
+  ...OPERATIONAL_BUCKET_LABELS, a_iniciar: 'A iniciar', em_andamento: 'Em andamento', ativas: 'Ativas',
+}
 const colors: Record<DashboardDrillScope, string> = {
   em_atraso: 'bg-rose-500', aguardando_planejamento: 'bg-amber-500', em_planejamento: 'bg-amber-400',
-  em_execucao: 'bg-sky-500', em_elaboracao: 'bg-slate-400', finalizadas: 'bg-emerald-500',
+  a_iniciar: 'bg-amber-500', em_andamento: 'bg-sky-500', em_elaboracao: 'bg-slate-400', finalizadas: 'bg-emerald-500',
   canceladas: 'bg-slate-500', ativas: 'bg-sky-500',
 }
 const buttonClass = 'rounded-lg border border-white/10 px-3 py-2 text-sm transition hover:border-sgp-gold/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sgp-gold disabled:opacity-40'
@@ -28,7 +33,46 @@ function Choice({ selected, onClick, children }: { selected: boolean; onClick: (
   return <button type="button" role="tab" aria-selected={selected} onClick={onClick}
     className={buttonClass + (selected ? ' border-sgp-gold bg-sgp-app-panel-deep font-bold text-sgp-gold' : ' text-slate-400')}>{children}</button>
 }
-function CategoryChart({ categories, selected, onSelect, enabled }: { categories: Category[]; selected: DashboardDrillScope | null; onSelect: (key: DashboardDrillScope) => void; enabled: boolean }) {
+function CategoryChart({ categories, selected, onSelect, enabled, view }: { categories: Category[]; selected: DashboardDrillScope | null; onSelect: (key: DashboardDrillScope) => void; enabled: boolean; view: View }) {
+  const { themeId } = useColorTheme()
+  const chart = useMemo(() => resolveDashboardChartTheme(), [themeId])
+  // A rosca representa categorias mutuamente exclusivas. No gerencial, atraso
+  // integra as ativas e por isso permanece em barras, sem somar populações sobrepostas.
+  if (view === 'operational') {
+    const rows = categories.map(c => ({ ...c, fill: c.key === 'a_iniciar' ? '#d97706' :
+      c.key === 'em_andamento' || c.key === 'ativas' ? chart.bucketFill.em_execucao : chart.bucketFill[c.key] }))
+    const slices = rows.filter(c => c.value > 0)
+    const total = rows.reduce((sum, c) => sum + c.value, 0)
+    const selectCategory = (c: Category) => { if (enabled && c.value > 0) onSelect(c.key) }
+    return <div className="space-y-3">
+      <p className="text-xs text-slate-400">Quantidade de esteiras por situação atual. Clique em uma fatia ou na legenda para detalhar.</p>
+      {total > 0 ? <div className="mx-auto h-[300px] w-full max-w-lg">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie data={slices} dataKey="value" nameKey="label" cx="50%" cy="50%" innerRadius="58%" outerRadius="88%"
+              paddingAngle={slices.length > 1 ? 1 : 0}
+              onClick={(_, index, e) => { e.stopPropagation(); const c = slices[index]; if (c) selectCategory(c) }}>
+              {slices.map(c => <Cell key={c.key} fill={c.fill}
+                fillOpacity={selected && selected !== c.key ? 0.45 : 1}
+                className={enabled ? 'cursor-pointer transition-opacity hover:opacity-90' : ''}
+                stroke="rgba(15,23,42,0.9)" strokeWidth={1}/>)}
+            </Pie>
+            <Tooltip contentStyle={chart.tooltipStyle} formatter={(value: unknown) => [Number(value) || 0, 'Esteiras']}/>
+          </PieChart>
+        </ResponsiveContainer>
+      </div> : <p className="text-center text-sm text-slate-400">Nenhuma esteira cadastrada.</p>}
+      <p className="text-center text-sm tabular-nums">Total: {total} esteiras</p>
+      <ul className="flex flex-wrap justify-center gap-2">
+        {rows.map(c => <li key={c.key}><button type="button" disabled={!enabled || !c.value}
+          aria-pressed={selected === c.key} aria-label={c.label + ': ' + c.value + ' esteiras'}
+          onClick={() => selectCategory(c)}
+          className={buttonClass + ' inline-flex items-center gap-2 ' + (selected === c.key ? 'border-sgp-gold' : '')}>
+          <span className="size-2.5 rounded-sm" style={{ backgroundColor: c.fill }} aria-hidden="true"/>
+          {c.label} ({c.value})
+        </button></li>)}
+      </ul>
+    </div>
+  }
   const max = Math.max(1, ...categories.map(c => c.value))
   return <div className="space-y-3">
     {categories.map(c => <button type="button" key={c.key} disabled={!enabled || !c.value} aria-pressed={selected === c.key}
@@ -127,7 +171,7 @@ export function DashboardDrillDownPage() {
     const load = async () => {
       try {
         const next: Category[] = view === 'operational'
-          ? await fetchOperationalDashboard(period).then(data => order.map(key => ({ key, label: OPERATIONAL_BUCKET_LABELS[key], value: data.conveyorsByBucket[key] })))
+          ? await fetchDashboardOperationalDrillSummary().then(data => order.map(key => ({ key, label: labels[key], value: data.counts[key] })))
           : await fetchExecutiveDashboard(period).then(data => [
             { key: 'ativas', label: 'Ativas', value: data.totals.activeConveyors },
             { key: 'finalizadas', label: 'Concluídas no período', value: data.totals.completedInWindow },
@@ -190,11 +234,11 @@ export function DashboardDrillDownPage() {
       {error && <p role="alert" className="text-rose-300">{error}</p>}
       {!busy && !error && (mode === 'tree' || !selected) && <>
         <h2 className="font-bold text-slate-100">Esteiras por situação</h2>
-        <CategoryChart categories={categories} selected={selected} onSelect={select} enabled={canDetail}/>
+        <CategoryChart categories={categories} selected={selected} onSelect={select} enabled={canDetail} view={view}/>
       </>}
       {selected && canDetail && <>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4">
-          <h2 className="font-bold text-slate-100">{category?.label ?? (selected === 'ativas' ? 'Ativas' : OPERATIONAL_BUCKET_LABELS[selected])}</h2>
+          <h2 className="font-bold text-slate-100">{category?.label ?? labels[selected]}</h2>
           <button type="button" className={buttonClass} onClick={reset}>Voltar às situações</button>
         </div>
         {detailBusy && <p role="status">Carregando esteiras…</p>}

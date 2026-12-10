@@ -34,7 +34,12 @@ export async function fetchExecutiveDashboard(
   )
 }
 
-export type DashboardDrillScope = import('../../domain/dashboard/dashboard.types').OperationalBucketKey | 'ativas'
+export type DashboardOperationalDrillScope = Exclude<import('../../domain/dashboard/dashboard.types').OperationalBucketKey, 'em_execucao'> | 'a_iniciar' | 'em_andamento'
+export type DashboardDrillScope = DashboardOperationalDrillScope | 'ativas'
+
+export function fetchDashboardOperationalDrillSummary(): Promise<{ counts: Record<DashboardOperationalDrillScope, number>; generatedAt: string }> {
+  return requestJson('GET', BASE + '/dashboard/operational/drill-summary')
+}
 export type DashboardDrillPage = {
   total: number
   offset: number

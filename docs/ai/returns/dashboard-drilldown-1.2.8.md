@@ -9,3 +9,9 @@
 - Paginação de 30 esteiras; expandir tudo atua na página. Nenhuma migration, novo serviço ou deploy.
 - Testes: dashboard-drilldown.test.ts, dashboardDrillDownModel.test.ts e app-nav-config.test.ts.
 - Validar em ambiente local isolado e CI; promoção somente após aceite explícito.
+
+## Refinamento operacional — 10/12/2026
+
+- Novo resumo exclusivo do Dashboard experimental: A iniciar e Em andamento separados, a mesma função de classificação utilizada no detalhamento. Atraso mantém precedência exclusiva até decisão sobre indicador transversal. A abrangência atual permanece inalterada.
+- Rosca inicial por quantidade de esteiras, clique na fatia e legenda usando a mesma seleção. Gerencial mantém barras por ter categorias sobrepostas. Os níveis inferiores permanecem com o comportamento existente até aprovação das métricas e novos gráficos de gestão da fábrica.
+- Nenhuma alteração no ciclo de vida, painel original, banco, permissões ou deploy.
