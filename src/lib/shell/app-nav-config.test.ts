@@ -37,6 +37,10 @@ describe('COLABORADOR_NAV_ITEMS', () => {
 
 
 describe('Gestão de Apontamentos', () => {
+  it('transfere a tag Novo da Agenda da semana para Gestão de Apontamentos', () => {
+    expect(GESTAO_NAV_ITEMS.find(item => item.to === '/app/agenda-semanal')?.showNovoBadge).toBeFalsy()
+    expect(GESTAO_NAV_ITEMS.find(item => item.to === '/app/gestao/apontamentos')?.showNovoBadge).toBe(true)
+  })
   it('exige permissão de edição gerencial no menu', () => {
     const route = '/app/gestao/apontamentos'
     expect(filterShellNavItems(GESTAO_NAV_ITEMS, code => code === 'time_entries.edit_any', () => false).some(item => item.to === route)).toBe(true)
