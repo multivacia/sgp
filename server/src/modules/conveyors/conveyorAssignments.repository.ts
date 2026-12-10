@@ -385,7 +385,7 @@ export async function listConveyorNodeAssigneesByStep(
 
 export async function softDeleteConveyorNodeAssignee(
   pool: pg.Pool,
-  args: { id: string; conveyorId: string; conveyorNodeId: string; expectedUpdatedAt?: Date },
+  args: { id: string; conveyorId: string; conveyorNodeId: string },
 ): Promise<boolean> {
   const r = await pool.query(
     `UPDATE conveyor_node_assignees
@@ -394,9 +394,8 @@ export async function softDeleteConveyorNodeAssignee(
        AND conveyor_id = $2::uuid
        AND conveyor_node_id = $3::uuid
        AND deleted_at IS NULL
-       AND ($4::timestamptz IS NULL OR date_trunc('milliseconds', updated_at) = date_trunc('milliseconds', $4::timestamptz))
      RETURNING id`,
-    [args.id, args.conveyorId, args.conveyorNodeId, args.expectedUpdatedAt?.toISOString() ?? null],
+    [args.id, args.conveyorId, args.conveyorNodeId],
   )
   return r.rowCount !== null && r.rowCount > 0
 }
@@ -560,7 +559,7 @@ export async function listConveyorTimeEntriesByStep(
 
 export async function softDeleteConveyorTimeEntry(
   pool: PoolOrClient,
-  args: { id: string; conveyorId: string; conveyorNodeId: string },
+  args: { id: string; conveyorId: string; conveyorNodeId: string; expectedUpdatedAt?: Date },
 ): Promise<boolean> {
   const r = await pool.query(
     `UPDATE conveyor_time_entries
@@ -569,8 +568,9 @@ export async function softDeleteConveyorTimeEntry(
        AND conveyor_id = $2::uuid
        AND conveyor_node_id = $3::uuid
        AND deleted_at IS NULL
+       AND ($4::timestamptz IS NULL OR date_trunc('milliseconds', updated_at) = date_trunc('milliseconds', $4::timestamptz))
      RETURNING id`,
-    [args.id, args.conveyorId, args.conveyorNodeId],
+    [args.id, args.conveyorId, args.conveyorNodeId, args.expectedUpdatedAt?.toISOString() ?? null],
   )
   return r.rowCount !== null && r.rowCount > 0
 }

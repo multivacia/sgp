@@ -379,6 +379,49 @@ describe.skipIf(!hasDb)('correção gerencial de apontamentos (PATCH/DELETE)', (
     expect((await latestAudit('time_entry_deleted_by_manager', ctx.entryId))?.metadata_json).toMatchObject({ reason: body.reason })
   })
 
+  it('remoção extraesteira exige justificativa, permissão e versão, e é transacional', async () => {
+    const descriptionId = randomUUID()
+    const description = 'Teste remoção ' + descriptionId
+    await pool.query(
+      'INSERT INTO operational_extra_time_entry_descriptions (id, description, normalized_description, is_active) VALUES ($1, $2, $3, true)',
+      [descriptionId, description, description.toLowerCase()],
+    )
+    const entry = await pool.query<{ id: string; updated_at: Date }>(
+      `INSERT INTO operational_extra_time_entries (collaborator_id, created_by_user_id, description_id, entry_date, minutes)
+       VALUES ($1, $2, $3, '2026-12-01', 40) RETURNING id, updated_at`,
+      [COLAB_SEED, MGR_ADMIN_USER_ID, descriptionId],
+    )
+    const row = entry.rows[0]!
+    const path = `/api/v1/manager-time-entries/extra/${row.id}`
+    const body = { expectedUpdatedAt: row.updated_at.toISOString(), reason: 'Lançamento duplicado' }
+    const read = async () => (await pool.query<{ deleted_at: Date | null; minutes: number }>(
+      'SELECT deleted_at, minutes FROM operational_extra_time_entries WHERE id = $1', [row.id],
+    )).rows[0]!
+    try {
+      expect((await request(app).delete(path).set('Cookie', mariaCookie).send(body)).status).toBe(403)
+      expect((await request(app).delete(path).set('Cookie', adminCookie).send({ ...body, reason: ' ' })).status).toBe(422)
+      expect((await request(app).delete(path).set('Cookie', adminCookie).send({ ...body, expectedUpdatedAt: '2000-01-01T00:00:00.000Z' })).status).toBe(409)
+      const spy = vi.spyOn(adminAuditRepo, 'insertAdminAuditEvent').mockRejectedValueOnce(new Error('falha forçada de auditoria'))
+      try {
+        expect((await request(app).delete(path).set('Cookie', adminCookie).send(body)).status).toBeGreaterThanOrEqual(500)
+      } finally {
+        spy.mockRestore()
+      }
+      expect((await read()).deleted_at).toBeNull()
+      expect((await request(app).delete(path).set('Cookie', adminCookie).send(body)).status).toBe(200)
+      expect((await read()).deleted_at).not.toBeNull()
+      expect((await read()).minutes).toBe(40)
+      expect((await latestAudit('time_entry_deleted_by_manager', row.id))?.metadata_json).toMatchObject({
+        entry_kind: 'EXTRA', reason: body.reason, previous_value: 40,
+      })
+      expect((await request(app).delete(path).set('Cookie', adminCookie).send(body)).status).toBe(404)
+    } finally {
+      await pool.query("DELETE FROM admin_audit_events WHERE metadata_json->>'time_entry_id' = $1", [row.id])
+      await pool.query('DELETE FROM operational_extra_time_entries WHERE id = $1', [row.id])
+      await pool.query('DELETE FROM operational_extra_time_entry_descriptions WHERE id = $1', [descriptionId])
+    }
+  })
+
   it('9) falha auditoria → rollback', async () => {
     const ctx = await setupStepWithMariaEntry({ minutes: 33, executedQuantity: 1 })
     const spy = vi
