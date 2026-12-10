@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { managerExtraTimeEntryPatchSchema, managerTimeEntriesQuerySchema, managerTimeEntryDeleteSchema } from '../modules/manager-time-entries/manager-time-entries.schemas.js'
+import { managerExtraTimeEntryPatchSchema, managerTimeEntriesQuerySchema, managerTimeEntryDeleteSchema, managerConveyorTimeEntryDeleteSchema } from '../modules/manager-time-entries/manager-time-entries.schemas.js'
 import { buildSanitizedMetadata } from '../modules/admin-audit/admin-audit.metadata.js'
 
 const id = '3a5f3c72-2e75-4e0a-8f6e-6d4d086e5f1c'
@@ -42,5 +42,17 @@ describe('Remoção gerencial', () => {
   it('preserva a justificativa e a identificação do extraesteira removido na auditoria', () => {
     const metadata = { entry_kind: 'EXTRA', time_entry_id: id, target_collaborator_id: id, reason: 'Duplicidade', previous_value: 40 }
     expect(buildSanitizedMetadata('time_entry_deleted_by_manager', metadata)).toEqual(metadata)
+  })
+})
+
+describe('Remoção com decisão sobre atividade concluída', () => {
+  const body = { expectedUpdatedAt: patch.expectedUpdatedAt, reason: 'Duplicidade' }
+  it('aceita as duas decisões apenas com a conclusão consultada', () => {
+    for (const activityAction of ['KEEP_COMPLETED', 'REOPEN']) {
+      expect(managerConveyorTimeEntryDeleteSchema.safeParse({ ...body, activityAction, expectedCompletedAt: patch.expectedUpdatedAt }).success).toBe(true)
+      expect(managerConveyorTimeEntryDeleteSchema.safeParse({ ...body, activityAction }).success).toBe(false)
+    }
+    expect(managerConveyorTimeEntryDeleteSchema.safeParse({ ...body, activityAction: 'INVALID' }).success).toBe(false)
+    expect(managerTimeEntryDeleteSchema.safeParse({ ...body, activityAction: 'REOPEN', expectedCompletedAt: patch.expectedUpdatedAt }).success).toBe(false)
   })
 })

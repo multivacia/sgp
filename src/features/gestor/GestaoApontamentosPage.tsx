@@ -10,6 +10,7 @@ import {
   listManagedTimeEntries,
   listManagedTimeEntryCollaborators,
   patchManagedExtraTimeEntry,
+  type ManagedActivityAction,
   type ManagedTimeEntry,
   type ManagedTimeEntryQuery,
 } from '../../services/manager-time-entries/managerTimeEntriesApiService'
@@ -31,6 +32,7 @@ export function GestaoApontamentosPage() {
   const { can } = useAuth()
   const canEdit = can('time_entries.edit_any')
   const canDelete = can('time_entries.delete_any')
+  const canReopen = can('conveyors.create')
   // O calendário nativo precisa acompanhar o tema da aplicação, não o do SO.
   const dateColorScheme = themeId === 'light-executive' ? 'light' : 'dark'
   const [collaborators, setCollaborators] = useState<{ id: string; fullName: string }[]>([])
@@ -49,7 +51,7 @@ export function GestaoApontamentosPage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [edit, setEdit] = useState<EditState | null>(null)
-  const [removal, setRemoval] = useState<{ row: ManagedTimeEntry; reason: string } | null>(null)
+  const [removal, setRemoval] = useState<{ row: ManagedTimeEntry; reason: string; activityAction?: ManagedActivityAction } | null>(null)
   const [saving, setSaving] = useState(false)
   const [editError, setEditError] = useState('')
 
@@ -152,13 +154,15 @@ export function GestaoApontamentosPage() {
   async function remove(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!canDelete || !removal || saving || !removal.reason.trim()) return
+    if (removal.row.activityStatus === 'COMPLETED' && !removal.activityAction) return
+    if (removal.activityAction === 'REOPEN' && (!canReopen || ['FINALIZADA', 'CANCELADA'].includes(removal.row.conveyorStatus ?? ''))) return
     setSaving(true)
     setEditError('')
     try {
-      await deleteManagedTimeEntry(removal.row, removal.reason)
+      const result = await deleteManagedTimeEntry(removal.row, removal.reason, removal.activityAction)
       if (rows.length === 1 && offset > 0) setOffset(Math.max(0, offset - 100))
       prepareLoad()
-      setNotice('Apontamento removido com sucesso.')
+      setNotice(result.activityReopened ? 'Apontamento removido e atividade reaberta com sucesso.' : 'Apontamento removido com sucesso.')
       setRevision(value => value + 1)
     } catch (error) {
       setEditError(errorMessage(error))
@@ -292,6 +296,25 @@ export function GestaoApontamentosPage() {
             <p className="text-sm text-slate-300">{collaborators.find(c => c.id === query?.collaboratorId)?.fullName || 'Colaborador'} · {formatIsoDateBr(removal.row.workDate)}</p>
             <p className="text-sm text-slate-300">{removal.row.osCode || (removal.row.kind === 'EXTRA' ? 'Extraesteira' : removal.row.conveyorName)} · {removal.row.activity} · {formatHumanMinutes(removal.row.minutes)}</p>
             <p className="rounded-lg border border-[color:var(--semantic-ops-danger-border)] bg-[var(--semantic-ops-danger-bg)] p-3 text-sm text-[color:var(--semantic-ops-danger-text)]">O lançamento deixará de compor os totais de horas. A remoção e a justificativa serão registradas na trilha de auditoria.</p>
+            {removal.row.activityStatus === 'COMPLETED' && (
+              <fieldset className="space-y-3 rounded-xl border border-[color:var(--semantic-border-glass-strong)] p-3">
+                <legend className="px-1 text-sm font-semibold text-slate-100">Esta atividade encontra-se concluída</legend>
+                <p className="text-sm text-slate-400">Escolha o que deve acontecer com a atividade após a remoção.</p>
+                <label className="flex items-start gap-2 text-sm text-slate-300">
+                  <input type="radio" name="remove-activity-action" required checked={removal.activityAction === 'KEEP_COMPLETED'} disabled={saving}
+                    onChange={() => setRemoval(value => value && ({ ...value, activityAction: 'KEEP_COMPLETED' }))} />
+                  Remover somente o apontamento e manter a atividade concluída
+                </label>
+                <label className="flex items-start gap-2 text-sm text-slate-300">
+                  <input type="radio" name="remove-activity-action" checked={removal.activityAction === 'REOPEN'}
+                    disabled={saving || !canReopen || ['FINALIZADA', 'CANCELADA'].includes(removal.row.conveyorStatus ?? '')}
+                    onChange={() => setRemoval(value => value && ({ ...value, activityAction: 'REOPEN' }))} />
+                  Remover o apontamento e reabrir a atividade
+                </label>
+                {!canReopen && <p className="text-xs text-slate-400">Seu perfil não possui permissão para reabrir atividades.</p>}
+                {['FINALIZADA', 'CANCELADA'].includes(removal.row.conveyorStatus ?? '') && <p className="text-xs text-slate-400">A esteira está encerrada. É possível remover somente o apontamento.</p>}
+              </fieldset>
+            )}
             <label className="block text-sm text-slate-300">
               Justificativa da remoção (obrigatória)
               <textarea autoFocus required maxLength={4000} disabled={saving} value={removal.reason} className={fieldClass} rows={4}
@@ -299,8 +322,8 @@ export function GestaoApontamentosPage() {
             </label>
             {editError && <p role="alert" className="text-sm text-red-300">{editError}</p>}
             <div className="flex flex-wrap justify-end gap-2">
-              <button type="button" className={buttonClass} disabled={saving} onClick={() => { setRemoval(null); setEditError('') }}>Cancelar</button>
-              <button type="submit" className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-40" disabled={saving || !removal.reason.trim()}>{saving ? 'Removendo…' : 'Confirmar remoção'}</button>
+              <button type="button" className={buttonClass} disabled={saving} onClick={() => { prepareLoad(); setRevision(value => value + 1) }}>Cancelar / atualizar</button>
+              <button type="submit" className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-40" disabled={saving || !removal.reason.trim() || (removal.row.activityStatus === 'COMPLETED' && !removal.activityAction)}>{saving ? 'Removendo…' : 'Confirmar remoção'}</button>
             </div>
           </form>
         </div>

@@ -379,6 +379,53 @@ describe.skipIf(!hasDb)('correção gerencial de apontamentos (PATCH/DELETE)', (
     expect((await latestAudit('time_entry_deleted_by_manager', ctx.entryId))?.metadata_json).toMatchObject({ reason: body.reason })
   })
 
+  it('atividade concluída exige decisão e permite manter ou reabrir atomicamente', async () => {
+    for (const activityAction of ['KEEP_COMPLETED', 'REOPEN'] as const) {
+      const ctx = await setupStepWithMariaEntry()
+      const completed = await pool.query<{ operational_completed_at: Date }>(
+        `UPDATE conveyor_nodes SET operational_status = 'COMPLETED', operational_completed_at = now(), operational_completed_by = $2
+         WHERE id = $1 RETURNING operational_completed_at`, [ctx.stepId, MGR_ADMIN_USER_ID],
+      )
+      const expectedCompletedAt = completed.rows[0]!.operational_completed_at.toISOString()
+      const path = `/api/v1/manager-time-entries/conveyor/${ctx.conveyorId}/${ctx.stepId}/${ctx.entryId}`
+      const body = { expectedUpdatedAt: ctx.updatedAt, reason: 'Lançamento incorreto' }
+      const readStatus = async () => (await pool.query<{ operational_status: string; operational_completed_at: Date | null }>(
+        'SELECT operational_status, operational_completed_at FROM conveyor_nodes WHERE id = $1', [ctx.stepId],
+      )).rows[0]!
+      expect((await request(app).delete(path).set('Cookie', adminCookie).send(body)).status).toBe(409)
+      expect((await request(app).delete(path).set('Cookie', adminCookie).send({ ...body, activityAction, expectedCompletedAt: '2000-01-01T00:00:00.000Z' })).status).toBe(409)
+      expect((await entryRow(ctx.entryId)).deleted_at).toBeNull()
+      const decision = { ...body, activityAction, expectedCompletedAt }
+      if (activityAction === 'REOPEN') {
+        const spy = vi.spyOn(adminAuditRepo, 'insertAdminAuditEvent').mockRejectedValueOnce(new Error('falha forçada de auditoria'))
+        try {
+          expect((await request(app).delete(path).set('Cookie', adminCookie).send(decision)).status).toBeGreaterThanOrEqual(500)
+        } finally {
+          spy.mockRestore()
+        }
+        expect((await readStatus()).operational_status).toBe('COMPLETED')
+        expect((await entryRow(ctx.entryId)).deleted_at).toBeNull()
+      }
+      const res = await request(app).delete(path).set('Cookie', adminCookie).send(decision)
+      expect(res.status).toBe(200)
+      expect(res.body.data.activityReopened).toBe(activityAction === 'REOPEN')
+      expect((await entryRow(ctx.entryId)).deleted_at).not.toBeNull()
+      const status = await readStatus()
+      expect(status.operational_status).toBe(activityAction === 'REOPEN' ? 'REOPENED' : 'COMPLETED')
+      const events = await pool.query<{ metadata_json: Record<string, unknown> }>(
+        "SELECT metadata_json FROM conveyor_operational_events WHERE node_id = $1 AND event_type = 'CONVEYOR_STEP_REOPENED'", [ctx.stepId],
+      )
+      if (activityAction === 'REOPEN') {
+        expect(status.operational_completed_at).toBeNull()
+        expect(events.rows).toHaveLength(1)
+        expect(events.rows[0]?.metadata_json).toMatchObject({ removedTimeEntryId: ctx.entryId, note: body.reason, realizedMinutes: 0 })
+      } else {
+        expect(status.operational_completed_at).not.toBeNull()
+        expect(events.rows).toHaveLength(0)
+      }
+    }
+  })
+
   it('remoção extraesteira exige justificativa, permissão e versão, e é transacional', async () => {
     const descriptionId = randomUUID()
     const description = 'Teste remoção ' + descriptionId

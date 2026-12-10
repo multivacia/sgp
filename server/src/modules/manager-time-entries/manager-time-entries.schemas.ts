@@ -25,3 +25,12 @@ export const managerTimeEntryDeleteSchema = z.object({
   expectedUpdatedAt: z.string().datetime({ offset: true }),
   reason: z.string().trim().min(1, 'Informe a justificativa da remoção.').max(4000),
 }).strict()
+
+export const managerConveyorTimeEntryDeleteSchema = managerTimeEntryDeleteSchema.extend({
+  activityAction: z.enum(['KEEP_COMPLETED', 'REOPEN']).optional(),
+  expectedCompletedAt: z.string().datetime({ offset: true }).nullable().optional(),
+}).superRefine((value, ctx) => {
+  if (value.activityAction && value.expectedCompletedAt === undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['expectedCompletedAt'], message: 'Atualize a situação da atividade antes de confirmar.' })
+  }
+})

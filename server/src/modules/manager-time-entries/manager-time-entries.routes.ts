@@ -9,7 +9,7 @@ import { AppError } from '../../shared/errors/AppError.js'
 import { ErrorCodes } from '../../shared/errors/errorCodes.js'
 import { ok } from '../../shared/http/ok.js'
 import { serviceDeleteConveyorTimeEntryAsAppUser } from '../conveyors/conveyorAssignments.service.js'
-import { managerExtraTimeEntryPatchSchema, managerTimeEntriesQuerySchema, managerTimeEntryDeleteSchema } from './manager-time-entries.schemas.js'
+import { managerExtraTimeEntryPatchSchema, managerTimeEntriesQuerySchema, managerTimeEntryDeleteSchema, managerConveyorTimeEntryDeleteSchema } from './manager-time-entries.schemas.js'
 
 const PAGE_SIZE = 100
 
@@ -35,6 +35,9 @@ type EntryRow = {
   notes: string | null
   updatedAt: Date
   origin: string | null
+  activityStatus: string | null
+  activityCompletedAt: Date | null
+  conveyorStatus: string | null
 }
 
 async function listEntries(req: Request, res: Response): Promise<void> {
@@ -44,14 +47,16 @@ async function listEntries(req: Request, res: Response): Promise<void> {
   // extra esteira, que não possui OS. A página seguinte usa a mesma ordenação.
   const result = await pool.query<EntryRow>(
     `SELECT id, kind, "workDate", "conveyorId", "osCode", "conveyorName",
-            "stepNodeId", activity, minutes, "executedQuantity", notes, "updatedAt", origin
+            "stepNodeId", activity, minutes, "executedQuantity", notes, "updatedAt", origin,
+            "activityStatus", "activityCompletedAt", "conveyorStatus"
        FROM (
          SELECT cte.id::text, 'CONVEYOR'::text AS kind,
            to_char(cte.entry_at AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') AS "workDate",
            cv.id::text AS "conveyorId", cv.code::text AS "osCode", cv.name AS "conveyorName",
            step.id::text AS "stepNodeId", step.name AS activity,
            cte.minutes, cte.executed_quantity AS "executedQuantity", cte.notes,
-           cte.updated_at AS "updatedAt", cte.created_at AS created_at, NULL::text AS origin
+           cte.updated_at AS "updatedAt", cte.created_at AS created_at, NULL::text AS origin,
+           step.operational_status::text AS "activityStatus", step.operational_completed_at AS "activityCompletedAt", cv.operational_status::text AS "conveyorStatus"
          FROM conveyor_time_entries cte
          INNER JOIN conveyors cv ON cv.id = cte.conveyor_id AND cv.deleted_at IS NULL
          INNER JOIN conveyor_nodes step ON step.id = cte.conveyor_node_id AND step.deleted_at IS NULL
@@ -63,7 +68,7 @@ async function listEntries(req: Request, res: Response): Promise<void> {
          SELECT e.id::text, 'EXTRA'::text,
            to_char(e.entry_date, 'YYYY-MM-DD'), NULL::text, NULL::text, NULL::text,
            NULL::text, d.description, e.minutes, NULL::integer, e.notes, e.updated_at,
-           e.created_at, e.origin
+           e.created_at, e.origin, NULL::text, NULL::timestamptz, NULL::text
          FROM operational_extra_time_entries e
          INNER JOIN operational_extra_time_entry_descriptions d ON d.id = e.description_id
          WHERE e.collaborator_id = $1::uuid AND e.deleted_at IS NULL
@@ -74,7 +79,7 @@ async function listEntries(req: Request, res: Response): Promise<void> {
     [q.collaboratorId, q.from, q.to, q.os, PAGE_SIZE + 1, q.offset],
   )
   res.json(ok({
-    items: result.rows.slice(0, PAGE_SIZE).map(row => ({ ...row, updatedAt: row.updatedAt.toISOString() })),
+    items: result.rows.slice(0, PAGE_SIZE).map(row => ({ ...row, updatedAt: row.updatedAt.toISOString(), activityCompletedAt: row.activityCompletedAt?.toISOString() ?? null })),
     hasMore: result.rows.length > PAGE_SIZE,
   }))
 }
@@ -130,7 +135,7 @@ async function deleteConveyorEntry(req: Request, res: Response): Promise<void> {
     stepNodeId: z.string().uuid(),
     id: z.string().uuid(),
   }).parse(req.params)
-  const body = managerTimeEntryDeleteSchema.parse(req.body)
+  const body = managerConveyorTimeEntryDeleteSchema.parse(req.body)
   const pool = req.app.locals.pool as pg.Pool
   const result = await serviceDeleteConveyorTimeEntryAsAppUser(pool, {
     appUserId: req.authUser!.id,
@@ -139,6 +144,7 @@ async function deleteConveyorEntry(req: Request, res: Response): Promise<void> {
     timeEntryId: params.id,
     reason: body.reason,
     expectedUpdatedAt: body.expectedUpdatedAt,
+    activityDecision: { action: body.activityAction, expectedCompletedAt: body.expectedCompletedAt },
   })
   res.json(ok(result))
 }
