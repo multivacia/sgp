@@ -7,6 +7,7 @@ export type PendingQuery = { os: string; status: string; allocation: string }
 type Totals = { count: number; minutes: number; unassignedMinutes: number }
 export type PendingReport = {
   generatedAt: string; query: PendingQuery; totals: Totals
+  activeCollaborators: { id: string; name: string }[]
   conveyors: (Totals & { id: string; os: string; name: string; status: string })[]
   tasks: (Totals & { conveyorId: string; taskId: string; os: string; task: string })[]
   people: (Totals & { key: string; name: string; byOs: Record<string, number> })[]

@@ -12,7 +12,14 @@ export function productionPendingRouter(): Router {
   r.get('/management/production-pending', requireAuth(), requirePermission('conveyors.create'), asyncRoute(async (req, res) => {
     const q = pendingQuerySchema.parse(req.query)
     res.setHeader('Cache-Control', 'no-store')
-    res.json(ok(await serviceProductionPending(req.app.locals.pool as pg.Pool, q)))
+    const pool = req.app.locals.pool as pg.Pool
+    const [report, active] = await Promise.all([
+      serviceProductionPending(pool, q),
+      pool.query<{ id: string; name: string }>(
+        'SELECT id::text AS id, full_name AS name FROM collaborators WHERE deleted_at IS NULL AND is_active = TRUE ORDER BY full_name',
+      ),
+    ])
+    res.json(ok({ ...report, activeCollaborators: active.rows }))
   }))
   r.get('/management/production-pending/export.xlsx', requireAuth(), requirePermission('conveyors.create'), asyncRoute(async (req, res) => {
     const q = pendingQuerySchema.parse(req.query)
