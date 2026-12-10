@@ -1,4 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { CollaboratorMultiSelectStrip } from '../../components/collaborators/CollaboratorMultiSelectStrip'
+import { summarizeSelectedPendingPeople } from './summarizeSelectedPendingPeople'
 import { PageCanvas } from '../../components/ui/PageCanvas'
 import { formatHumanMinutes } from '../../lib/formatters'
 import { fetchProductionPending, exportProductionPending, type PendingQuery, type PendingReport } from '../../services/production-pending/productionPendingApiService'
@@ -30,6 +32,7 @@ export function ProductionPendingPage() {
   const [tab, setTab] = useState<Tab>('Resumo Geral')
   const [detailOs, setDetailOs] = useState('')
   const [detailPerson, setDetailPerson] = useState('')
+  const [selectedPeople, setSelectedPeople] = useState<string[]>([])
   const [page, setPage] = useState(0)
   useEffect(() => {
     let active = true
@@ -40,7 +43,7 @@ export function ProductionPendingPage() {
   }, [query])
   function search(e: FormEvent) {
     e.preventDefault()
-    setLoading(true); setReport(null); setError(''); setExportError(''); setPage(0); setDetailOs(''); setDetailPerson('')
+    setLoading(true); setReport(null); setError(''); setExportError(''); setPage(0); setDetailOs(''); setDetailPerson(''); setSelectedPeople([])
     setQuery({ ...draft, os: draft.os.trim() })
   }
   async function download() {
@@ -52,6 +55,7 @@ export function ProductionPendingPage() {
   function drill(os: string, person: string) { setDetailOs(os); setDetailPerson(person); setPage(0); setTab('Atividades Pendentes') }
   const details = report?.items.filter(r => (!detailOs || r.conveyorId === detailOs) &&
     (!detailPerson || (r.allocation === 'ASSIGNED' ? r.assignees[0]?.id : r.allocation) === detailPerson)) ?? []
+  const peopleSummary = summarizeSelectedPendingPeople(report?.people ?? [], selectedPeople)
   return <PageCanvas>
     <header className="sgp-header-card"><h1 className="sgp-page-title">Pendências de Produção</h1>
       <p className="sgp-page-lead">Carga de trabalho faltante por esteira, colaborador e atividade.</p></header>
@@ -99,10 +103,25 @@ export function ProductionPendingPage() {
             {report.tasks.map(t => <tr key={t.conveyorId + t.taskId} className={rowClass}><td className={cell}>{t.os}</td><td className={cell}>{t.task}</td><td className={cell}>{t.count}</td><td className={cell}>{fmt(t.minutes)}</td></tr>)}
           </ReportTable>
         </>}
-        {tab === 'Por Colaborador' && <ReportTable headers={['Colaborador', 'Atividades pendentes', ...report.conveyors.map(c => c.os), 'Total de horas']}>
-          {report.people.map(p => <tr key={p.key} className={rowClass}><td className={cell}><button type="button" className="font-semibold underline" onClick={() => drill('', p.key)}>{p.name}</button></td><td className={cell}>{p.count}</td>{report.conveyors.map(c => <td key={c.id} className={cell}>{fmt(p.byOs[c.id] ?? 0)}</td>)}<td className={cell}>{fmt(p.minutes)}</td></tr>)}
-          <tr className={rowClass + ' font-bold'}><td className={cell}>TOTAL</td><td className={cell}>{report.totals.count}</td>{report.conveyors.map(c => <td key={c.id} className={cell}>{fmt(c.minutes)}</td>)}<td className={cell}>{fmt(report.totals.minutes)}</td></tr>
-        </ReportTable>}
+        {tab === 'Por Colaborador' && <>
+          <div className="sgp-panel !p-3 space-y-2">
+            <p className="text-sm font-medium text-slate-300">Colaboradores / distribuição</p>
+            <CollaboratorMultiSelectStrip
+              options={report.people.map(p => ({ id: p.key, label: p.name }))}
+              selectedIds={selectedPeople}
+              onChange={setSelectedPeople}
+              emptyHint="Todos os colaboradores e grupos de distribuição."
+              aria-label="Adicionar colaborador ao filtro de pendências"
+            />
+            {selectedPeople.length > 0 && <p className="text-xs text-slate-400">{peopleSummary.people.map(p => p.name).join(' · ')}</p>}
+            <p className="text-sm text-slate-400">{peopleSummary.count} atividades · {fmt(peopleSummary.minutes)}</p>
+          </div>
+          <ReportTable headers={['Colaborador', 'Atividades pendentes', ...report.conveyors.map(c => c.os), 'Total de horas']}>
+          {peopleSummary.people.map(p => <tr key={p.key} className={rowClass}><td className={cell}><button type="button" className="font-semibold underline" onClick={() => drill('', p.key)}>{p.name}</button></td><td className={cell}>{p.count}</td>{report.conveyors.map(c => <td key={c.id} className={cell}>{fmt(p.byOs[c.id] ?? 0)}</td>)}<td className={cell}>{fmt(p.minutes)}</td></tr>)}
+          <tr className={rowClass + ' font-bold'}><td className={cell}>TOTAL</td><td className={cell}>{peopleSummary.count}</td>{report.conveyors.map(c => <td key={c.id} className={cell}>{fmt(peopleSummary.byOs[c.id] ?? 0)}</td>)}<td className={cell}>{fmt(peopleSummary.minutes)}</td></tr>
+          </ReportTable>
+          <p className="text-xs text-slate-400">Filtro apenas desta aba. O Excel e os indicadores gerais respeitam os filtros principais da consulta.</p>
+        </>}
         {tab === 'Atividades Pendentes' && <>
           <div className="flex flex-wrap items-end gap-3">
             <label className="text-sm text-slate-300">OS<select className={field} value={detailOs} onChange={e => { setDetailOs(e.target.value); setPage(0) }}><option value="">Todas</option>{report.conveyors.map(c => <option key={c.id} value={c.id}>{c.os}</option>)}</select></label>
