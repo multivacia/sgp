@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { managerExtraTimeEntryPatchSchema, managerTimeEntriesQuerySchema } from '../modules/manager-time-entries/manager-time-entries.schemas.js'
+import { managerExtraTimeEntryPatchSchema, managerTimeEntriesQuerySchema, managerTimeEntryDeleteSchema } from '../modules/manager-time-entries/manager-time-entries.schemas.js'
 import { buildSanitizedMetadata } from '../modules/admin-audit/admin-audit.metadata.js'
 
 const id = '3a5f3c72-2e75-4e0a-8f6e-6d4d086e5f1c'
@@ -27,5 +27,20 @@ describe('Gestão de apontamentos', () => {
     const metadata = { entry_kind: 'EXTRA', time_entry_id: id, target_collaborator_id: id, reason: patch.reason, field: 'minutes', previous_value: 30, new_value: 40 }
     expect(buildSanitizedMetadata('time_entry_edited_by_manager', metadata)).toEqual(metadata)
     expect(() => buildSanitizedMetadata('time_entry_edited_by_manager', { ...metadata, entry_kind: 'INVALID' })).toThrow()
+  })
+})
+
+describe('Remoção gerencial', () => {
+  it('exige justificativa não vazia e versão do registro', () => {
+    const valid = { expectedUpdatedAt: patch.expectedUpdatedAt, reason: 'Duplicidade' }
+    expect(managerTimeEntryDeleteSchema.parse({ ...valid, reason: ' Duplicidade ' })).toEqual(valid)
+    expect(managerTimeEntryDeleteSchema.safeParse({ ...valid, reason: '   ' }).success).toBe(false)
+    expect(managerTimeEntryDeleteSchema.safeParse({ expectedUpdatedAt: valid.expectedUpdatedAt }).success).toBe(false)
+    expect(managerTimeEntryDeleteSchema.safeParse({ reason: valid.reason }).success).toBe(false)
+    expect(managerTimeEntryDeleteSchema.safeParse({ ...valid, reason: 'a'.repeat(4001) }).success).toBe(false)
+  })
+  it('preserva a justificativa e a identificação do extraesteira removido na auditoria', () => {
+    const metadata = { entry_kind: 'EXTRA', time_entry_id: id, target_collaborator_id: id, reason: 'Duplicidade', previous_value: 40 }
+    expect(buildSanitizedMetadata('time_entry_deleted_by_manager', metadata)).toEqual(metadata)
   })
 })

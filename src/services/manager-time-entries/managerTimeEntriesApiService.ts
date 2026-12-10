@@ -40,3 +40,16 @@ export function patchManagedExtraTimeEntry(
 ) {
   return requestJson<{ id: string }>('PATCH', BASE + '/extra/' + encodeURIComponent(id), { body })
 }
+
+export function deleteManagedTimeEntry(
+  row: ManagedTimeEntry,
+  reason: string,
+) {
+  const body = { expectedUpdatedAt: row.updatedAt, reason: reason.trim() }
+  if (row.kind === 'EXTRA') {
+    return requestJson<{ deleted: boolean; id: string }>('DELETE', BASE + '/extra/' + encodeURIComponent(row.id), { body })
+  }
+  if (!row.conveyorId || !row.stepNodeId) throw new Error('Apontamento sem vínculo com a atividade.')
+  const path = [row.conveyorId, row.stepNodeId, row.id].map(encodeURIComponent).join('/')
+  return requestJson<{ deleted: boolean; id: string }>('DELETE', BASE + '/conveyor/' + path, { body })
+}

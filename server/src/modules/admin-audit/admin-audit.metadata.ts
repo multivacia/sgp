@@ -72,6 +72,8 @@ const METADATA_ALLOWLIST: Record<
     'new_value',
   ],
   time_entry_deleted_by_manager: [
+    'entry_kind',
+    'previous_value',
     'conveyor_id',
     'step_node_id',
     'time_entry_id',

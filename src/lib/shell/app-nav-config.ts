@@ -102,7 +102,7 @@ export const GESTAO_NAV_ITEMS: ShellNavItem[] = [
     label: 'Gestão de Apontamentos',
     section: 'gestao',
     navGroup: 'gestao',
-    permission: 'time_entries.edit_any',
+    anyOfPermissions: ['time_entries.edit_any', 'time_entries.delete_any'],
     showNovoBadge: true,
   },
   {

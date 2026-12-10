@@ -1183,6 +1183,7 @@ export async function serviceDeleteConveyorTimeEntryAsAppUser(
     conveyorNodeId: string
     timeEntryId: string
     reason?: string
+    expectedUpdatedAt?: string
   },
 ): Promise<{ deleted: true; id: string }> {
   await assertNodeIsStepForConveyor(pool, input.conveyorId, input.conveyorNodeId)
@@ -1212,6 +1213,7 @@ export async function serviceDeleteConveyorTimeEntryAsAppUser(
 
   const managerial = hasDeleteAny || !isOwner
   if (managerial) {
+    const expected = input.expectedUpdatedAt === undefined ? undefined : parseExpectedUpdatedAt(input.expectedUpdatedAt)
     const reason = (input.reason ?? '').trim()
     if (!reason) {
       throw new AppError(
@@ -1227,8 +1229,10 @@ export async function serviceDeleteConveyorTimeEntryAsAppUser(
         id: input.timeEntryId,
         conveyorId: input.conveyorId,
         conveyorNodeId: input.conveyorNodeId,
+        expectedUpdatedAt: expected,
       })
       if (!removed) {
+        if (expected) throw new AppError('O apontamento foi alterado ou removido por outro usuário. Atualize a tela e tente novamente.', 409, ErrorCodes.CONFLICT)
         throw new AppError('Apontamento não encontrado.', 404, ErrorCodes.NOT_FOUND)
       }
       await insertAdminAuditEvent(client, {

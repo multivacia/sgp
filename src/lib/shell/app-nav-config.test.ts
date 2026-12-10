@@ -41,9 +41,11 @@ describe('Gestão de Apontamentos', () => {
     expect(GESTAO_NAV_ITEMS.find(item => item.to === '/app/agenda-semanal')?.showNovoBadge).toBeFalsy()
     expect(GESTAO_NAV_ITEMS.find(item => item.to === '/app/gestao/apontamentos')?.showNovoBadge).toBe(true)
   })
-  it('exige permissão de edição gerencial no menu', () => {
+  it('exige permissão de edição ou remoção gerencial no menu', () => {
     const route = '/app/gestao/apontamentos'
-    expect(filterShellNavItems(GESTAO_NAV_ITEMS, code => code === 'time_entries.edit_any', () => false).some(item => item.to === route)).toBe(true)
+    for (const permission of ['time_entries.edit_any', 'time_entries.delete_any']) {
+      expect(filterShellNavItems(GESTAO_NAV_ITEMS, code => code === permission, codes => codes.includes(permission)).some(item => item.to === route)).toBe(true)
+    }
     expect(filterShellNavItems(GESTAO_NAV_ITEMS, () => false, () => false).some(item => item.to === route)).toBe(false)
   })
 })

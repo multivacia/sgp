@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { PageCanvas } from '../../components/ui/PageCanvas'
+import { useAuth } from '../../lib/use-auth'
 import { useColorTheme } from '../../lib/theme/useColorTheme'
 import { formatIsoDateBr, operationalTodayIso } from '../../domain/operational/workDate'
 import { formatHumanMinutes } from '../../lib/formatters'
 import { patchConveyorStepTimeEntry } from '../../services/conveyors/conveyorStepAssignmentsApiService'
 import {
+  deleteManagedTimeEntry,
   listManagedTimeEntries,
   listManagedTimeEntryCollaborators,
   patchManagedExtraTimeEntry,
@@ -26,6 +28,9 @@ type EditState = {
 
 export function GestaoApontamentosPage() {
   const { themeId } = useColorTheme()
+  const { can } = useAuth()
+  const canEdit = can('time_entries.edit_any')
+  const canDelete = can('time_entries.delete_any')
   // O calendário nativo precisa acompanhar o tema da aplicação, não o do SO.
   const dateColorScheme = themeId === 'light-executive' ? 'light' : 'dark'
   const [collaborators, setCollaborators] = useState<{ id: string; fullName: string }[]>([])
@@ -44,6 +49,7 @@ export function GestaoApontamentosPage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [edit, setEdit] = useState<EditState | null>(null)
+  const [removal, setRemoval] = useState<{ row: ManagedTimeEntry; reason: string } | null>(null)
   const [saving, setSaving] = useState(false)
   const [editError, setEditError] = useState('')
 
@@ -76,6 +82,7 @@ export function GestaoApontamentosPage() {
     setHasMore(false)
     setError('')
     setEdit(null)
+    setRemoval(null)
     setEditError('')
   }
 
@@ -102,7 +109,7 @@ export function GestaoApontamentosPage() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!edit || saving || !edit.reason.trim()) return
+    if (!canEdit || !edit || saving || !edit.reason.trim()) return
     const raw = edit.value.trim()
     const quantity = raw === '' && edit.field === 'executedQuantity' ? null : Number(raw)
     if ((raw === '' && edit.field === 'minutes') ||
@@ -135,11 +142,36 @@ export function GestaoApontamentosPage() {
     }
   }
 
+  function openRemoval(row: ManagedTimeEntry) {
+    if (!canDelete) return
+    setNotice('')
+    setEditError('')
+    setRemoval({ row, reason: '' })
+  }
+
+  async function remove(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!canDelete || !removal || saving || !removal.reason.trim()) return
+    setSaving(true)
+    setEditError('')
+    try {
+      await deleteManagedTimeEntry(removal.row, removal.reason)
+      if (rows.length === 1 && offset > 0) setOffset(Math.max(0, offset - 100))
+      prepareLoad()
+      setNotice('Apontamento removido com sucesso.')
+      setRevision(value => value + 1)
+    } catch (error) {
+      setEditError(errorMessage(error))
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <PageCanvas>
       <header className="sgp-header-card">
         <h1 className="sgp-page-title">Gestão de Apontamentos</h1>
-        <p className="sgp-page-lead">Consulte e corrija lançamentos por colaborador, OS e período.</p>
+        <p className="sgp-page-lead">Consulte e gerencie lançamentos por colaborador, OS e período.</p>
       </header>
       <form onSubmit={search} className="sgp-panel !p-4 md:!p-5">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -168,7 +200,7 @@ export function GestaoApontamentosPage() {
           </label>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button type="submit" className={primaryClass} disabled={!draft.collaboratorId || !draft.from || !draft.to || draft.from > draft.to || loading || saving}>Pesquisar</button>
+          <button type="submit" className={primaryClass} disabled={!draft.collaboratorId || !draft.from || !draft.to || draft.from > draft.to || loading || saving || !!edit || !!removal}>Pesquisar</button>
           <span className="text-xs text-slate-400">Deixe a OS vazia para incluir os registros extraesteira.</span>
         </div>
         {collaboratorError && <p role="alert" className="mt-3 text-sm text-red-300">{collaboratorError}</p>}
@@ -199,7 +231,12 @@ export function GestaoApontamentosPage() {
                     <td className="whitespace-nowrap px-3 py-3">{formatHumanMinutes(row.minutes)}</td>
                     <td className="px-3 py-3">{row.executedQuantity ?? '—'}</td>
                     <td className="max-w-xs whitespace-pre-wrap break-words px-3 py-3">{row.notes || '—'}</td>
-                    <td className="px-3 py-3"><button type="button" className={buttonClass} disabled={saving || !!edit} onClick={() => openEdit(row)}>Corrigir</button></td>
+                    <td className="px-3 py-3">
+                      <div className="flex flex-wrap gap-2">
+                        {canEdit && <button type="button" className={buttonClass} disabled={saving || !!edit || !!removal} onClick={() => openEdit(row)}>Corrigir</button>}
+                        {canDelete && <button type="button" className="rounded-xl border border-[color:var(--semantic-ops-danger-border)] bg-[var(--semantic-ops-danger-bg)] px-3 py-2 text-sm font-semibold text-[color:var(--semantic-ops-danger-text)] hover:brightness-110 disabled:opacity-40" disabled={saving || !!edit || !!removal} onClick={() => openRemoval(row)}>Remover</button>}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -208,8 +245,8 @@ export function GestaoApontamentosPage() {
             {!rows.length && <p className="p-4 text-sm text-slate-400">Nenhum apontamento encontrado para esses filtros.</p>}
           </div>
           <div className="flex gap-2">
-            <button type="button" className={buttonClass} disabled={offset === 0 || saving || !!edit} onClick={() => changePage(Math.max(0, offset - 100))}>Anterior</button>
-            <button type="button" className={buttonClass} disabled={!hasMore || saving || !!edit} onClick={() => changePage(offset + 100)}>Próxima</button>
+            <button type="button" className={buttonClass} disabled={offset === 0 || saving || !!edit || !!removal} onClick={() => changePage(Math.max(0, offset - 100))}>Anterior</button>
+            <button type="button" className={buttonClass} disabled={!hasMore || saving || !!edit || !!removal} onClick={() => changePage(offset + 100)}>Próxima</button>
           </div>
         </section>
       )}
@@ -244,6 +281,26 @@ export function GestaoApontamentosPage() {
             <div className="flex flex-wrap justify-end gap-2">
               <button type="button" className={buttonClass} disabled={saving} onClick={() => { prepareLoad(); setRevision(value => value + 1) }}>Cancelar / atualizar</button>
               <button type="submit" className={primaryClass} disabled={saving || !edit.reason.trim()}>{saving ? 'Salvando…' : 'Salvar correção'}</button>
+            </div>
+          </form>
+        </div>
+      )}
+      {removal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]">
+          <form role="dialog" aria-modal="true" aria-labelledby="manager-remove-title" onSubmit={remove} className="sgp-panel max-h-[90dvh] w-full max-w-lg space-y-4 overflow-y-auto !p-5 shadow-xl">
+            <h2 id="manager-remove-title" className="text-lg font-semibold text-slate-100">Remover apontamento</h2>
+            <p className="text-sm text-slate-300">{collaborators.find(c => c.id === query?.collaboratorId)?.fullName || 'Colaborador'} · {formatIsoDateBr(removal.row.workDate)}</p>
+            <p className="text-sm text-slate-300">{removal.row.osCode || (removal.row.kind === 'EXTRA' ? 'Extraesteira' : removal.row.conveyorName)} · {removal.row.activity} · {formatHumanMinutes(removal.row.minutes)}</p>
+            <p className="rounded-lg border border-[color:var(--semantic-ops-danger-border)] bg-[var(--semantic-ops-danger-bg)] p-3 text-sm text-[color:var(--semantic-ops-danger-text)]">O lançamento deixará de compor os totais de horas. A remoção e a justificativa serão registradas na trilha de auditoria.</p>
+            <label className="block text-sm text-slate-300">
+              Justificativa da remoção (obrigatória)
+              <textarea autoFocus required maxLength={4000} disabled={saving} value={removal.reason} className={fieldClass} rows={4}
+                onChange={event => setRemoval(value => value && ({ ...value, reason: event.target.value }))} />
+            </label>
+            {editError && <p role="alert" className="text-sm text-red-300">{editError}</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" className={buttonClass} disabled={saving} onClick={() => { setRemoval(null); setEditError('') }}>Cancelar</button>
+              <button type="submit" className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-40" disabled={saving || !removal.reason.trim()}>{saving ? 'Removendo…' : 'Confirmar remoção'}</button>
             </div>
           </form>
         </div>

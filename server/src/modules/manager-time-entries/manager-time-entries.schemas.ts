@@ -20,3 +20,8 @@ export const managerExtraTimeEntryPatchSchema = z.object({
   minutes: z.number().int().min(1).max(2147483647),
   reason: z.string().trim().min(1, 'Informe o motivo da correção.').max(4000),
 }).strict()
+
+export const managerTimeEntryDeleteSchema = z.object({
+  expectedUpdatedAt: z.string().datetime({ offset: true }),
+  reason: z.string().trim().min(1, 'Informe a justificativa da remoção.').max(4000),
+}).strict()

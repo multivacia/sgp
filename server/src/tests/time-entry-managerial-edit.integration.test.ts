@@ -365,6 +365,20 @@ describe.skipIf(!hasDb)('correção gerencial de apontamentos (PATCH/DELETE)', (
     })
   })
 
+  it('remoção na gestão exige permissão, justificativa e versão atual', async () => {
+    const ctx = await setupStepWithMariaEntry()
+    const path = `/api/v1/manager-time-entries/conveyor/${ctx.conveyorId}/${ctx.stepId}/${ctx.entryId}`
+    const body = { expectedUpdatedAt: ctx.updatedAt, reason: 'Duplicidade' }
+    expect((await request(app).delete(path).set('Cookie', mariaCookie).send(body)).status).toBe(403)
+    expect((await request(app).delete(path).set('Cookie', adminCookie).send({ ...body, reason: '   ' })).status).toBe(422)
+    const stale = new Date(Date.parse(ctx.updatedAt) - 60000).toISOString()
+    expect((await request(app).delete(path).set('Cookie', adminCookie).send({ ...body, expectedUpdatedAt: stale })).status).toBe(409)
+    expect((await entryRow(ctx.entryId)).deleted_at).toBeNull()
+    expect((await request(app).delete(path).set('Cookie', adminCookie).send(body)).status).toBe(200)
+    expect((await entryRow(ctx.entryId)).deleted_at).not.toBeNull()
+    expect((await latestAudit('time_entry_deleted_by_manager', ctx.entryId))?.metadata_json).toMatchObject({ reason: body.reason })
+  })
+
   it('9) falha auditoria → rollback', async () => {
     const ctx = await setupStepWithMariaEntry({ minutes: 33, executedQuantity: 1 })
     const spy = vi

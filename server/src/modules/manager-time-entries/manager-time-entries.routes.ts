@@ -2,13 +2,14 @@ import { Router, type Request, type Response } from 'express'
 import type pg from 'pg'
 import { z } from 'zod'
 import { requireAuth } from '../auth/auth.middleware.js'
-import { requirePermission } from '../permissions/permissions.middleware.js'
+import { requireAnyPermission, requirePermission } from '../permissions/permissions.middleware.js'
 import { insertAdminAuditEvent } from '../admin-audit/admin-audit.repository.js'
 import { asyncRoute } from '../../shared/asyncRoute.js'
 import { AppError } from '../../shared/errors/AppError.js'
 import { ErrorCodes } from '../../shared/errors/errorCodes.js'
 import { ok } from '../../shared/http/ok.js'
-import { managerExtraTimeEntryPatchSchema, managerTimeEntriesQuerySchema } from './manager-time-entries.schemas.js'
+import { serviceDeleteConveyorTimeEntryAsAppUser } from '../conveyors/conveyorAssignments.service.js'
+import { managerExtraTimeEntryPatchSchema, managerTimeEntriesQuerySchema, managerTimeEntryDeleteSchema } from './manager-time-entries.schemas.js'
 
 const PAGE_SIZE = 100
 
@@ -123,10 +124,74 @@ async function patchExtraEntry(req: Request, res: Response): Promise<void> {
   res.json(ok({ id }))
 }
 
+async function deleteConveyorEntry(req: Request, res: Response): Promise<void> {
+  const params = z.object({
+    conveyorId: z.string().uuid(),
+    stepNodeId: z.string().uuid(),
+    id: z.string().uuid(),
+  }).parse(req.params)
+  const body = managerTimeEntryDeleteSchema.parse(req.body)
+  const pool = req.app.locals.pool as pg.Pool
+  const result = await serviceDeleteConveyorTimeEntryAsAppUser(pool, {
+    appUserId: req.authUser!.id,
+    conveyorId: params.conveyorId,
+    conveyorNodeId: params.stepNodeId,
+    timeEntryId: params.id,
+    reason: body.reason,
+    expectedUpdatedAt: body.expectedUpdatedAt,
+  })
+  res.json(ok(result))
+}
+
+async function deleteExtraEntry(req: Request, res: Response): Promise<void> {
+  const { id } = z.object({ id: z.string().uuid() }).parse(req.params)
+  const body = managerTimeEntryDeleteSchema.parse(req.body)
+  const pool = req.app.locals.pool as pg.Pool
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    const result = await client.query<{ collaborator_id: string; minutes: number; updated_at: Date }>(
+      'SELECT collaborator_id, minutes, updated_at FROM operational_extra_time_entries WHERE id = $1::uuid AND deleted_at IS NULL FOR UPDATE',
+      [id],
+    )
+    const entry = result.rows[0]
+    if (!entry) throw new AppError('Apontamento extra esteira não encontrado.', 404, ErrorCodes.NOT_FOUND)
+    if (entry.updated_at.getTime() !== new Date(body.expectedUpdatedAt).getTime()) {
+      throw new AppError('O apontamento foi alterado por outro usuário. Atualize a tela e tente novamente.', 409, ErrorCodes.CONFLICT)
+    }
+    await client.query(
+      'UPDATE operational_extra_time_entries SET deleted_at = clock_timestamp(), updated_at = clock_timestamp() WHERE id = $1::uuid',
+      [id],
+    )
+    await insertAdminAuditEvent(client, {
+      eventType: 'time_entry_deleted_by_manager',
+      actorUserId: req.authUser!.id,
+      targetUserId: null,
+      targetCollaboratorId: entry.collaborator_id,
+      metadata: {
+        entry_kind: 'EXTRA',
+        time_entry_id: id,
+        target_collaborator_id: entry.collaborator_id,
+        reason: body.reason,
+        previous_value: entry.minutes,
+      },
+    })
+    await client.query('COMMIT')
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
+  }
+  res.json(ok({ deleted: true, id }))
+}
+
 export function managerTimeEntriesRouter(): Router {
   const router = Router()
-  router.get('/manager-time-entries/collaborators', requireAuth(), requirePermission('time_entries.edit_any'), asyncRoute(listCollaborators))
-  router.get('/manager-time-entries', requireAuth(), requirePermission('time_entries.edit_any'), asyncRoute(listEntries))
+  router.get('/manager-time-entries/collaborators', requireAuth(), requireAnyPermission('time_entries.edit_any', 'time_entries.delete_any'), asyncRoute(listCollaborators))
+  router.get('/manager-time-entries', requireAuth(), requireAnyPermission('time_entries.edit_any', 'time_entries.delete_any'), asyncRoute(listEntries))
   router.patch('/manager-time-entries/extra/:id', requireAuth(), requirePermission('time_entries.edit_any'), asyncRoute(patchExtraEntry))
+  router.delete('/manager-time-entries/conveyor/:conveyorId/:stepNodeId/:id', requireAuth(), requirePermission('time_entries.delete_any'), asyncRoute(deleteConveyorEntry))
+  router.delete('/manager-time-entries/extra/:id', requireAuth(), requirePermission('time_entries.delete_any'), asyncRoute(deleteExtraEntry))
   return router
 }

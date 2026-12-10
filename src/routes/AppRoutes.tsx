@@ -266,9 +266,9 @@ export function AppRoutes() {
             <Route
               path="gestao/apontamentos"
               element={
-                <RequirePermission permission="time_entries.edit_any">
+                <RequireAnyPermission permissions={['time_entries.edit_any', 'time_entries.delete_any']}>
                   <GestaoApontamentosPage />
-                </RequirePermission>
+                </RequireAnyPermission>
               }
             />
             <Route
