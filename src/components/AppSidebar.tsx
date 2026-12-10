@@ -81,6 +81,12 @@ function ShellNavRouteIcon({ route, className }: { route: string; className?: st
           <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
         </svg>
       )
+    case '/app/gestao/pendencias-producao':
+      return (
+        <svg className={cn} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} aria-hidden>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 004 0M9 10h6M9 14h6M9 18h3" />
+        </svg>
+      )
     case '/app/gestao/apontamentos':
     case '/app/gestao/jornada-colaborador':
       return (

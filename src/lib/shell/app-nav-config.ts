@@ -113,6 +113,14 @@ export const GESTAO_NAV_ITEMS: ShellNavItem[] = [
     permission: 'conveyors.create',
   },
   {
+    to: '/app/gestao/pendencias-producao',
+    label: 'Pendências de Produção',
+    section: 'gestao',
+    navGroup: 'gestao',
+    permission: 'conveyors.create',
+    showNovoBadge: true,
+  },
+  {
     to: '/app/equipes',
     label: 'Equipes',
     section: 'gestao',

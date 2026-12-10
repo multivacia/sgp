@@ -16,6 +16,7 @@ import { conveyorProgressRouter } from './modules/conveyor-progress/conveyor-pro
 import { conveyorAssignmentsRouter } from './modules/conveyors/conveyorAssignments.routes.js'
 import { createArgosDocumentDraftAdapter } from './modules/argos-integration/createArgosDocumentDraftAdapter.js'
 import { conveyorsRouter } from './modules/conveyors/conveyors.routes.js'
+import { productionPendingRouter } from './modules/production-pending/production-pending.routes.js'
 import { managerTimeEntriesRouter } from './modules/manager-time-entries/manager-time-entries.routes.js'
 import { myActivitiesRouter } from './modules/my-activities/my-activities.routes.js'
 import { myWorkQueueRouter } from './modules/my-work-queue/my-work-queue.routes.js'
@@ -62,6 +63,7 @@ export function createApp(pool: pg.Pool, logger: Logger, env: Env): Express {
   app.locals.argosDocumentDraftAdapter = createArgosDocumentDraftAdapter(env, pool)
   app.use('/api/v1', conveyorsRouter(env))
   app.use('/api/v1', conveyorAssignmentsRouter())
+  app.use('/api/v1', productionPendingRouter())
   app.use('/api/v1', managerTimeEntriesRouter())
   app.use('/api/v1', myActivitiesRouter())
   app.use('/api/v1', myWorkQueueRouter())

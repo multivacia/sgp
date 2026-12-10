@@ -49,3 +49,14 @@ describe('Gestão de Apontamentos', () => {
     expect(filterShellNavItems(GESTAO_NAV_ITEMS, () => false, () => false).some(item => item.to === route)).toBe(false)
   })
 })
+
+
+describe('Pendências de Produção', () => {
+  it('mantém as duas novidades e exige permissão gerencial', () => {
+    const route = '/app/gestao/pendencias-producao'
+    expect(GESTAO_NAV_ITEMS.find(item => item.to === route)?.showNovoBadge).toBe(true)
+    expect(GESTAO_NAV_ITEMS.find(item => item.to === '/app/gestao/apontamentos')?.showNovoBadge).toBe(true)
+    expect(filterShellNavItems(GESTAO_NAV_ITEMS, code => code === 'conveyors.create', () => false).some(item => item.to === route)).toBe(true)
+    expect(filterShellNavItems(GESTAO_NAV_ITEMS, () => false, () => false).some(item => item.to === route)).toBe(false)
+  })
+})

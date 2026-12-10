@@ -27,6 +27,7 @@ import { DashboardPage } from '../features/gestor/DashboardPage'
 import { OperationalPlanningPage } from '../features/operational-planning/OperationalPlanningPage'
 import { WeeklyAgendaPage } from '../features/weekly-agenda/WeeklyAgendaPage'
 import { ConveyorProgressPage } from '../features/conveyor-progress/ConveyorProgressPage'
+import { ProductionPendingPage } from '../features/production-pending/ProductionPendingPage'
 import { GestaoApontamentosPage } from '../features/gestor/GestaoApontamentosPage'
 import { ApontamentoGestorPage } from '../features/gestor/ApontamentoGestorPage'
 import { MinhasAtividadesPage } from '../features/colaborador/MinhasAtividadesPage'
@@ -119,6 +120,14 @@ export function AppRoutes() {
               element={
                 <RequirePermission permission="conveyors.create">
                   <WeeklyAgendaPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="gestao/pendencias-producao"
+              element={
+                <RequirePermission permission="conveyors.create">
+                  <ProductionPendingPage />
                 </RequirePermission>
               }
             />
