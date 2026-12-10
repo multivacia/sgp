@@ -24,6 +24,7 @@ import { OperationMatrixNewPage } from '../features/operation-matrix/OperationMa
 import { OperationMatrixEditorPage } from '../features/operation-matrix/OperationMatrixEditorPage'
 import { OperationMatrixPreviewPage } from '../features/operation-matrix/OperationMatrixPreviewPage'
 import { DashboardPage } from '../features/gestor/DashboardPage'
+import { DashboardDrillDownPage } from '../features/gestor/DashboardDrillDownPage'
 import { OperationalPlanningPage } from '../features/operational-planning/OperationalPlanningPage'
 import { WeeklyAgendaPage } from '../features/weekly-agenda/WeeklyAgendaPage'
 import { ConveyorProgressPage } from '../features/conveyor-progress/ConveyorProgressPage'
@@ -104,6 +105,16 @@ export function AppRoutes() {
                   permissions={['dashboard.view_operational', 'dashboard.view_executive']}
                 >
                   <DashboardPage />
+                </RequireAnyPermission>
+              }
+            />
+            <Route
+              path="dashboard-novo"
+              element={
+                <RequireAnyPermission
+                  permissions={['dashboard.view_operational', 'dashboard.view_executive']}
+                >
+                  <DashboardDrillDownPage />
                 </RequireAnyPermission>
               }
             />
