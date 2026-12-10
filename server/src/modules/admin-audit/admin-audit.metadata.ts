@@ -67,6 +67,7 @@ const METADATA_ALLOWLIST: Record<
     'target_collaborator_id',
     'reason',
     'field',
+    'entry_type',
     'previous_value',
     'new_value',
   ],
@@ -190,8 +191,14 @@ export function buildSanitizedMetadata(
       continue
     }
 
+    if (key === 'entry_type') {
+      if (v !== 'conveyor' && v !== 'extra') throw new Error('entry_type inválido')
+      out[key] = v
+      continue
+    }
+
     if (key === 'field') {
-      if (v !== 'minutes' && v !== 'executed_quantity') {
+      if (v !== 'minutes' && v !== 'executed_quantity' && v !== 'work_date') {
         throw new Error('field inválido')
       }
       out[key] = v
@@ -216,6 +223,10 @@ export function buildSanitizedMetadata(
     if (key === 'previous_value' || key === 'new_value') {
       if (v === null) {
         out[key] = null
+        continue
+      }
+      if (raw.field === 'work_date' && typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
+        out[key] = v
         continue
       }
       if (typeof v !== 'number' || !Number.isFinite(v)) {

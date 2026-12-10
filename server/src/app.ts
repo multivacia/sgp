@@ -13,6 +13,7 @@ import { dashboardRouter } from './modules/dashboard/dashboard.routes.js'
 import { maintenanceGuard } from './modules/database-backups/database-backups.maintenance.js'
 import { databaseBackupsRouter } from './modules/database-backups/database-backups.routes.js'
 import { conveyorProgressRouter } from './modules/conveyor-progress/conveyor-progress.routes.js'
+import { managedTimeEntriesRouter } from './modules/managed-time-entries/managed-time-entries.routes.js'
 import { conveyorAssignmentsRouter } from './modules/conveyors/conveyorAssignments.routes.js'
 import { createArgosDocumentDraftAdapter } from './modules/argos-integration/createArgosDocumentDraftAdapter.js'
 import { conveyorsRouter } from './modules/conveyors/conveyors.routes.js'
@@ -61,6 +62,7 @@ export function createApp(pool: pg.Pool, logger: Logger, env: Env): Express {
   app.locals.argosDocumentDraftAdapter = createArgosDocumentDraftAdapter(env, pool)
   app.use('/api/v1', conveyorsRouter(env))
   app.use('/api/v1', conveyorAssignmentsRouter())
+  app.use('/api/v1', managedTimeEntriesRouter())
   app.use('/api/v1', myActivitiesRouter())
   app.use('/api/v1', myWorkQueueRouter())
   app.use('/api/v1', dashboardRouter())

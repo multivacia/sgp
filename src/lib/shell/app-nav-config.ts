@@ -61,6 +61,7 @@ export type ShellNavItem = {
 }
 
 export const GESTAO_NAV_ITEMS: ShellNavItem[] = [
+  { to: '/app/gestao/apontamentos', label: 'Gestão de Apontamentos', section: 'gestao', navGroup: 'gestao', permission: 'time_entries.edit_any' },
   { to: '/app/backlog', label: 'Painel operacional', section: 'gestao', navGroup: 'gestao' },
   {
     to: '/app/nova-esteira',

@@ -27,6 +27,7 @@ import { DashboardPage } from '../features/gestor/DashboardPage'
 import { OperationalPlanningPage } from '../features/operational-planning/OperationalPlanningPage'
 import { WeeklyAgendaPage } from '../features/weekly-agenda/WeeklyAgendaPage'
 import { ConveyorProgressPage } from '../features/conveyor-progress/ConveyorProgressPage'
+import { GestaoApontamentosPage } from '../features/gestor/GestaoApontamentosPage'
 import { ApontamentoGestorPage } from '../features/gestor/ApontamentoGestorPage'
 import { MinhasAtividadesPage } from '../features/colaborador/MinhasAtividadesPage'
 import { ApontamentoPage } from '../features/colaborador/ApontamentoPage'
@@ -262,6 +263,7 @@ export function AppRoutes() {
             <Route path="chamados" element={<SupportTicketsPage />} />
             <Route path="meu-trabalho" element={<MeuTrabalhoCockpitPage />} />
             <Route path="jornada" element={<JornadaPage />} />
+            <Route path="gestao/apontamentos" element={<RequirePermission permission="time_entries.edit_any"><GestaoApontamentosPage /></RequirePermission>} />
             <Route
               path="gestao/apontamento/:stepNodeId"
               element={
