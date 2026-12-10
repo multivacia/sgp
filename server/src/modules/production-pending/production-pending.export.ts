@@ -165,10 +165,12 @@ export async function buildProductionPendingWorkbook(report: PendingReport, acti
   if (detailRows.length) {
     // Named range avoids Excel's 255-character inline list limit and cross-sheet validation restriction.
     wb.definedNames.add("'Por Colaborador'!$A$5:$A$" + (peopleTotal - 1), 'ColaboradoresPendencias')
-    detail.dataValidations.add('E5:E' + last, {
-      type: 'list', allowBlank: false, formulae: ['ColaboradoresPendencias'],
-      showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Colaborador inválido', error: 'Selecione um colaborador da lista.',
-    })
+    for (let row = 5; row <= last; row++) {
+      detail.getCell(row, 5).dataValidation = {
+        type: 'list', allowBlank: false, formulae: ['ColaboradoresPendencias'],
+        showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Colaborador inválido', error: 'Selecione um colaborador da lista.',
+      }
+    }
   }
   const raw = await wb.xlsx.writeBuffer()
   return Buffer.isBuffer(raw) ? raw : Buffer.from(raw)
