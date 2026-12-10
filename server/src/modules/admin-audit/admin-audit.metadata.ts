@@ -61,6 +61,7 @@ const METADATA_ALLOWLIST: Record<
     'reason',
   ],
   time_entry_edited_by_manager: [
+    'entry_kind',
     'conveyor_id',
     'step_node_id',
     'time_entry_id',
@@ -187,6 +188,12 @@ export function buildSanitizedMetadata(
       if (!t.length) throw new Error('reason não pode ser vazio')
       if (t.length > 4000) throw new Error('reason excede tamanho máximo')
       out[key] = t
+      continue
+    }
+
+    if (key === 'entry_kind') {
+      if (v !== 'EXTRA' && v !== 'CONVEYOR') throw new Error('entry_kind inválido')
+      out[key] = v
       continue
     }
 

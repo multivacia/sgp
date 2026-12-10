@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COLABORADOR_NAV_ITEMS, filterShellNavItems } from './app-nav-config'
+import { COLABORADOR_NAV_ITEMS, GESTAO_NAV_ITEMS, filterShellNavItems } from './app-nav-config'
 
 const canAll = () => true
 const canAnyAll = () => true
@@ -32,5 +32,14 @@ describe('COLABORADOR_NAV_ITEMS', () => {
     const routes = COLABORADOR_NAV_ITEMS.map((item) => item.to)
     expect(routes).not.toContain('/app/meu-trabalho')
     expect(routes).not.toContain('/app/minhas-atividades')
+  })
+})
+
+
+describe('Gestão de Apontamentos', () => {
+  it('exige permissão de edição gerencial no menu', () => {
+    const route = '/app/gestao/apontamentos'
+    expect(filterShellNavItems(GESTAO_NAV_ITEMS, code => code === 'time_entries.edit_any', () => false).some(item => item.to === route)).toBe(true)
+    expect(filterShellNavItems(GESTAO_NAV_ITEMS, () => false, () => false).some(item => item.to === route)).toBe(false)
   })
 })

@@ -99,6 +99,13 @@ export const GESTAO_NAV_ITEMS: ShellNavItem[] = [
     showNovoBadge: true,
   },
   {
+    to: '/app/gestao/apontamentos',
+    label: 'Gestão de Apontamentos',
+    section: 'gestao',
+    navGroup: 'gestao',
+    permission: 'time_entries.edit_any',
+  },
+  {
     to: '/app/gestao/evolucao-esteiras',
     label: 'Evolução das Esteiras',
     section: 'gestao',

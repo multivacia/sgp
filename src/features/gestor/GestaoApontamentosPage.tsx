@@ -1,0 +1,247 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { PageCanvas } from '../../components/ui/PageCanvas'
+import { formatIsoDateBr, operationalTodayIso } from '../../domain/operational/workDate'
+import { formatHumanMinutes } from '../../lib/formatters'
+import { patchConveyorStepTimeEntry } from '../../services/conveyors/conveyorStepAssignmentsApiService'
+import {
+  listManagedTimeEntries,
+  listManagedTimeEntryCollaborators,
+  patchManagedExtraTimeEntry,
+  type ManagedTimeEntry,
+  type ManagedTimeEntryQuery,
+} from '../../services/manager-time-entries/managerTimeEntriesApiService'
+
+const fieldClass = 'mt-1 w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm text-slate-100'
+const buttonClass = 'rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-slate-100 hover:bg-white/10 disabled:opacity-40'
+const primaryClass = 'rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-300 disabled:opacity-40'
+const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Não foi possível concluir a operação.'
+
+type EditState = {
+  row: ManagedTimeEntry
+  field: 'minutes' | 'executedQuantity'
+  value: string
+  reason: string
+}
+
+export function GestaoApontamentosPage() {
+  const [collaborators, setCollaborators] = useState<{ id: string; fullName: string }[]>([])
+  const [collaboratorError, setCollaboratorError] = useState('')
+  const [loadingCollaborators, setLoadingCollaborators] = useState(true)
+  const [draft, setDraft] = useState<ManagedTimeEntryQuery>(() => {
+    const today = operationalTodayIso()
+    return { collaboratorId: '', os: '', from: today.slice(0, 7) + '-01', to: today }
+  })
+  const [query, setQuery] = useState<ManagedTimeEntryQuery | null>(null)
+  const [offset, setOffset] = useState(0)
+  const [revision, setRevision] = useState(0)
+  const [rows, setRows] = useState<ManagedTimeEntry[]>([])
+  const [hasMore, setHasMore] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [edit, setEdit] = useState<EditState | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [editError, setEditError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    void listManagedTimeEntryCollaborators()
+      .then(result => { if (active) setCollaborators(result) })
+      .catch(error => { if (active) setCollaboratorError(errorMessage(error)) })
+      .finally(() => { if (active) setLoadingCollaborators(false) })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    if (!query) return
+    let active = true
+    void listManagedTimeEntries(query, offset)
+      .then(result => {
+        if (!active) return
+        setRows(result.items)
+        setHasMore(result.hasMore)
+      })
+      .catch(error => { if (active) setError(errorMessage(error)) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [query, offset, revision])
+
+  function prepareLoad() {
+    setLoading(true)
+    setRows([])
+    setHasMore(false)
+    setError('')
+    setEdit(null)
+    setEditError('')
+  }
+
+  function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!draft.collaboratorId || !draft.from || !draft.to || draft.from > draft.to) return
+    prepareLoad()
+    setNotice('')
+    setOffset(0)
+    setQuery({ ...draft, os: draft.os.trim() })
+  }
+
+  function changePage(nextOffset: number) {
+    prepareLoad()
+    setNotice('')
+    setOffset(nextOffset)
+  }
+
+  function openEdit(row: ManagedTimeEntry) {
+    setNotice('')
+    setEditError('')
+    setEdit({ row, field: 'minutes', value: String(row.minutes), reason: '' })
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!edit || saving || !edit.reason.trim()) return
+    const raw = edit.value.trim()
+    const quantity = raw === '' && edit.field === 'executedQuantity' ? null : Number(raw)
+    if ((raw === '' && edit.field === 'minutes') ||
+        (quantity !== null && (!Number.isInteger(quantity) || quantity > 2147483647 || quantity < (edit.field === 'minutes' ? 1 : 0)))) {
+      setEditError('Informe um valor inteiro válido.')
+      return
+    }
+    setSaving(true)
+    setEditError('')
+    try {
+      const base = { expectedUpdatedAt: edit.row.updatedAt, reason: edit.reason.trim() }
+      if (edit.row.kind === 'EXTRA') {
+        if (quantity === null || edit.field !== 'minutes') return
+        await patchManagedExtraTimeEntry(edit.row.id, { ...base, minutes: quantity })
+      } else {
+        if (!edit.row.conveyorId || !edit.row.stepNodeId) throw new Error('Apontamento sem vínculo com a atividade.')
+        await patchConveyorStepTimeEntry(edit.row.conveyorId, edit.row.stepNodeId, edit.row.id,
+          edit.field === 'minutes'
+            ? { ...base, minutes: quantity! }
+            : { ...base, executedQuantity: quantity },
+        )
+      }
+      prepareLoad()
+      setNotice('Correção registrada com sucesso.')
+      setRevision(value => value + 1)
+    } catch (error) {
+      setEditError(errorMessage(error))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <PageCanvas>
+      <header>
+        <h1 className="text-2xl font-semibold text-slate-100">Gestão de Apontamentos</h1>
+        <p className="mt-1 text-sm text-slate-400">Consulte e corrija lançamentos por colaborador, OS e período.</p>
+      </header>
+      <form onSubmit={search} className="rounded-xl border border-white/10 bg-slate-900/40 p-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <label className="text-sm font-medium text-slate-300">
+            Colaborador
+            <select required value={draft.collaboratorId} className={fieldClass} disabled={loadingCollaborators || saving}
+              onChange={event => setDraft(value => ({ ...value, collaboratorId: event.target.value }))}>
+              <option value="">{loadingCollaborators ? 'Carregando…' : 'Selecione o colaborador'}</option>
+              {collaborators.map(c => <option key={c.id} value={c.id}>{c.fullName}</option>)}
+            </select>
+          </label>
+          <label className="text-sm font-medium text-slate-300">
+            OS (opcional)
+            <input value={draft.os} className={fieldClass} placeholder="Código ou nome da OS" maxLength={200} disabled={saving}
+              onChange={event => setDraft(value => ({ ...value, os: event.target.value }))} />
+          </label>
+          <label className="text-sm font-medium text-slate-300">
+            Data inicial
+            <input type="date" required value={draft.from} max={draft.to || undefined} className={fieldClass} disabled={saving}
+              onChange={event => setDraft(value => ({ ...value, from: event.target.value }))} />
+          </label>
+          <label className="text-sm font-medium text-slate-300">
+            Data final
+            <input type="date" required value={draft.to} min={draft.from || undefined} className={fieldClass} disabled={saving}
+              onChange={event => setDraft(value => ({ ...value, to: event.target.value }))} />
+          </label>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button type="submit" className={primaryClass} disabled={!draft.collaboratorId || !draft.from || !draft.to || draft.from > draft.to || loading || saving}>Pesquisar</button>
+          <span className="text-xs text-slate-400">Deixe a OS vazia para incluir os registros extraesteira.</span>
+        </div>
+        {collaboratorError && <p role="alert" className="mt-3 text-sm text-red-300">{collaboratorError}</p>}
+      </form>
+      {notice && <p role="status" className="text-sm text-emerald-300">{notice}</p>}
+      {error && <p role="alert" className="text-sm text-red-300">{error} <button type="button" className={buttonClass} onClick={() => { prepareLoad(); setRevision(value => value + 1) }}>Tentar novamente</button></p>}
+      {loading && <p role="status" className="text-sm text-slate-400">Consultando apontamentos…</p>}
+      {!query && <p className="text-sm text-slate-400">Selecione um colaborador e o período para pesquisar.</p>}
+      {query && !loading && !error && (
+        <section aria-label="Resultado da pesquisa" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold text-slate-100">{collaborators.find(c => c.id === query.collaboratorId)?.fullName || 'Colaborador'} · {formatIsoDateBr(query.from)} a {formatIsoDateBr(query.to)}</h2>
+            <span className="text-xs text-slate-400">{rows.length ? (offset + 1) + '–' + (offset + rows.length) + ' registros' : 'Nenhum registro'}</span>
+          </div>
+          <div className="overflow-x-auto rounded-xl border border-white/10">
+            <table className="w-full text-left text-sm text-slate-300">
+              <thead className="bg-slate-900 text-xs text-slate-400">
+                <tr>{['Data', 'Tipo', 'OS', 'Atividade', 'Tempo', 'Quantidade', 'Observações', 'Ação'].map(label => <th key={label} scope="col" className="px-3 py-3">{label}</th>)}</tr>
+              </thead>
+              <tbody>
+                {rows.map(row => (
+                  <tr key={row.kind + row.id} className="border-t border-white/10">
+                    <td className="whitespace-nowrap px-3 py-3">{formatIsoDateBr(row.workDate)}</td>
+                    <td className="px-3 py-3">{row.kind === 'EXTRA' ? 'Extraesteira' : 'Esteira'}{row.origin === 'PRODUCTION' && <span className="block text-xs text-slate-400">Modo Fábrica</span>}</td>
+                    <td className="px-3 py-3">{row.conveyorId ? <>{row.osCode || '—'}<span className="block text-xs text-slate-400">{row.conveyorName}</span></> : '—'}</td>
+                    <td className="px-3 py-3">{row.activity}</td>
+                    <td className="whitespace-nowrap px-3 py-3">{formatHumanMinutes(row.minutes)}</td>
+                    <td className="px-3 py-3">{row.executedQuantity ?? '—'}</td>
+                    <td className="max-w-xs whitespace-pre-wrap break-words px-3 py-3">{row.notes || '—'}</td>
+                    <td className="px-3 py-3"><button type="button" className={buttonClass} disabled={saving || !!edit} onClick={() => openEdit(row)}>Corrigir</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!rows.length && <p className="p-4 text-sm text-slate-400">Nenhum apontamento encontrado para esses filtros.</p>}
+          </div>
+          <div className="flex gap-2">
+            <button type="button" className={buttonClass} disabled={offset === 0 || saving || !!edit} onClick={() => changePage(Math.max(0, offset - 100))}>Anterior</button>
+            <button type="button" className={buttonClass} disabled={!hasMore || saving || !!edit} onClick={() => changePage(offset + 100)}>Próxima</button>
+          </div>
+        </section>
+      )}
+      {edit && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <form role="dialog" aria-modal="true" aria-labelledby="manager-edit-title" onSubmit={save} className="w-full max-w-lg space-y-4 rounded-xl border border-white/15 bg-slate-900 p-5 shadow-xl">
+            <h2 id="manager-edit-title" className="text-lg font-semibold text-slate-100">Corrigir apontamento</h2>
+            <p className="text-sm text-slate-300">{edit.row.activity} · {formatIsoDateBr(edit.row.workDate)} · {formatHumanMinutes(edit.row.minutes)}</p>
+            <label className="block text-sm text-slate-300">
+              Campo a corrigir
+              <select value={edit.field} className={fieldClass} disabled={saving || edit.row.kind === 'EXTRA'}
+                onChange={event => {
+                  const field = event.target.value as EditState['field']
+                  setEdit(value => value && ({ ...value, field, value: field === 'minutes' ? String(value.row.minutes) : String(value.row.executedQuantity ?? '') }))
+                }}>
+                <option value="minutes">Tempo (minutos)</option>
+                {edit.row.kind === 'CONVEYOR' && <option value="executedQuantity">Quantidade executada</option>}
+              </select>
+            </label>
+            <label className="block text-sm text-slate-300">
+              Novo valor {edit.field === 'executedQuantity' && '(vazio para limpar)'}
+              <input type="number" step="1" min={edit.field === 'minutes' ? 1 : 0} max={2147483647} required={edit.field === 'minutes'}
+                autoFocus disabled={saving} value={edit.value} className={fieldClass}
+                onChange={event => setEdit(value => value && ({ ...value, value: event.target.value }))} />
+            </label>
+            <label className="block text-sm text-slate-300">
+              Motivo da correção
+              <textarea required maxLength={4000} disabled={saving} value={edit.reason} className={fieldClass} rows={3}
+                onChange={event => setEdit(value => value && ({ ...value, reason: event.target.value }))} />
+            </label>
+            {editError && <p role="alert" className="text-sm text-red-300">{editError}</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" className={buttonClass} disabled={saving} onClick={() => { prepareLoad(); setRevision(value => value + 1) }}>Cancelar / atualizar</button>
+              <button type="submit" className={primaryClass} disabled={saving || !edit.reason.trim()}>{saving ? 'Salvando…' : 'Salvar correção'}</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </PageCanvas>
+  )
+}
