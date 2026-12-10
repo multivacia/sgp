@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { PageCanvas } from '../../components/ui/PageCanvas'
+import { useColorTheme } from '../../lib/theme/useColorTheme'
 import { formatIsoDateBr, operationalTodayIso } from '../../domain/operational/workDate'
 import { formatHumanMinutes } from '../../lib/formatters'
 import { patchConveyorStepTimeEntry } from '../../services/conveyors/conveyorStepAssignmentsApiService'
@@ -11,9 +12,9 @@ import {
   type ManagedTimeEntryQuery,
 } from '../../services/manager-time-entries/managerTimeEntriesApiService'
 
-const fieldClass = 'mt-1 w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm text-slate-100'
-const buttonClass = 'rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-slate-100 hover:bg-white/10 disabled:opacity-40'
-const primaryClass = 'rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-300 disabled:opacity-40'
+const fieldClass = 'sgp-input-app mt-1 min-h-10 w-full min-w-0 px-3 py-2 text-sm disabled:opacity-50'
+const buttonClass = 'sgp-cta-secondary !px-3 !py-2 disabled:opacity-40'
+const primaryClass = 'sgp-cta-primary disabled:opacity-40'
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Não foi possível concluir a operação.'
 
 type EditState = {
@@ -24,6 +25,9 @@ type EditState = {
 }
 
 export function GestaoApontamentosPage() {
+  const { themeId } = useColorTheme()
+  // O calendário nativo precisa acompanhar o tema da aplicação, não o do SO.
+  const dateColorScheme = themeId === 'light-executive' ? 'light' : 'dark'
   const [collaborators, setCollaborators] = useState<{ id: string; fullName: string }[]>([])
   const [collaboratorError, setCollaboratorError] = useState('')
   const [loadingCollaborators, setLoadingCollaborators] = useState(true)
@@ -133,11 +137,11 @@ export function GestaoApontamentosPage() {
 
   return (
     <PageCanvas>
-      <header>
-        <h1 className="text-2xl font-semibold text-slate-100">Gestão de Apontamentos</h1>
-        <p className="mt-1 text-sm text-slate-400">Consulte e corrija lançamentos por colaborador, OS e período.</p>
+      <header className="sgp-header-card">
+        <h1 className="sgp-page-title">Gestão de Apontamentos</h1>
+        <p className="sgp-page-lead">Consulte e corrija lançamentos por colaborador, OS e período.</p>
       </header>
-      <form onSubmit={search} className="rounded-xl border border-white/10 bg-slate-900/40 p-4">
+      <form onSubmit={search} className="sgp-panel !p-4 md:!p-5">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <label className="text-sm font-medium text-slate-300">
             Colaborador
@@ -154,12 +158,12 @@ export function GestaoApontamentosPage() {
           </label>
           <label className="text-sm font-medium text-slate-300">
             Data inicial
-            <input type="date" required value={draft.from} max={draft.to || undefined} className={fieldClass} disabled={saving}
+            <input type="date" style={{ colorScheme: dateColorScheme }} required value={draft.from} max={draft.to || undefined} className={fieldClass} disabled={saving}
               onChange={event => setDraft(value => ({ ...value, from: event.target.value }))} />
           </label>
           <label className="text-sm font-medium text-slate-300">
             Data final
-            <input type="date" required value={draft.to} min={draft.from || undefined} className={fieldClass} disabled={saving}
+            <input type="date" style={{ colorScheme: dateColorScheme }} required value={draft.to} min={draft.from || undefined} className={fieldClass} disabled={saving}
               onChange={event => setDraft(value => ({ ...value, to: event.target.value }))} />
           </label>
         </div>
@@ -179,14 +183,15 @@ export function GestaoApontamentosPage() {
             <h2 className="font-semibold text-slate-100">{collaborators.find(c => c.id === query.collaboratorId)?.fullName || 'Colaborador'} · {formatIsoDateBr(query.from)} a {formatIsoDateBr(query.to)}</h2>
             <span className="text-xs text-slate-400">{rows.length ? (offset + 1) + '–' + (offset + rows.length) + ' registros' : 'Nenhum registro'}</span>
           </div>
-          <div className="overflow-x-auto rounded-xl border border-white/10">
-            <table className="w-full text-left text-sm text-slate-300">
-              <thead className="bg-slate-900 text-xs text-slate-400">
-                <tr>{['Data', 'Tipo', 'OS', 'Atividade', 'Tempo', 'Quantidade', 'Observações', 'Ação'].map(label => <th key={label} scope="col" className="px-3 py-3">{label}</th>)}</tr>
+          <div className="sgp-table-shell">
+            <div className="overflow-x-auto">
+            <table className="w-full min-w-[820px] border-collapse text-left text-sm text-slate-300">
+              <thead>
+                <tr className="border-b border-[color:var(--semantic-border-glass)] text-white shadow-inner" style={{ background: 'var(--sgp-gradient-header)' }}>{['Data', 'Tipo', 'OS', 'Atividade', 'Tempo', 'Quantidade', 'Observações', 'Ação'].map(label => <th key={label} scope="col" className="whitespace-nowrap px-3 py-3 font-heading text-[11px] font-bold uppercase tracking-[0.12em]">{label}</th>)}</tr>
               </thead>
               <tbody>
                 {rows.map(row => (
-                  <tr key={row.kind + row.id} className="border-t border-white/10">
+                  <tr key={row.kind + row.id} className="sgp-table-row-hover border-t border-[color:var(--semantic-border-glass)]">
                     <td className="whitespace-nowrap px-3 py-3">{formatIsoDateBr(row.workDate)}</td>
                     <td className="px-3 py-3">{row.kind === 'EXTRA' ? 'Extraesteira' : 'Esteira'}{row.origin === 'PRODUCTION' && <span className="block text-xs text-slate-400">Modo Fábrica</span>}</td>
                     <td className="px-3 py-3">{row.conveyorId ? <>{row.osCode || '—'}<span className="block text-xs text-slate-400">{row.conveyorName}</span></> : '—'}</td>
@@ -199,6 +204,7 @@ export function GestaoApontamentosPage() {
                 ))}
               </tbody>
             </table>
+            </div>
             {!rows.length && <p className="p-4 text-sm text-slate-400">Nenhum apontamento encontrado para esses filtros.</p>}
           </div>
           <div className="flex gap-2">
@@ -208,8 +214,8 @@ export function GestaoApontamentosPage() {
         </section>
       )}
       {edit && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <form role="dialog" aria-modal="true" aria-labelledby="manager-edit-title" onSubmit={save} className="w-full max-w-lg space-y-4 rounded-xl border border-white/15 bg-slate-900 p-5 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]">
+          <form role="dialog" aria-modal="true" aria-labelledby="manager-edit-title" onSubmit={save} className="sgp-panel max-h-[90dvh] w-full max-w-lg space-y-4 overflow-y-auto !p-5 shadow-xl">
             <h2 id="manager-edit-title" className="text-lg font-semibold text-slate-100">Corrigir apontamento</h2>
             <p className="text-sm text-slate-300">{edit.row.activity} · {formatIsoDateBr(edit.row.workDate)} · {formatHumanMinutes(edit.row.minutes)}</p>
             <label className="block text-sm text-slate-300">
