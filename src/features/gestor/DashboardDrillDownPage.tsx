@@ -187,7 +187,7 @@ export function DashboardDrillDownPage() {
       <p className="text-xs text-slate-400">{showPeriod ? 'Situação atual das esteiras; o período indica horas realizadas no intervalo, sem alterar o acumulado.' : 'Ativas e atrasadas: situação atual (atrasadas fazem parte das ativas). Concluídas: data de conclusão no período.'}</p>
       {!canDetail && <p role="status" className="text-sm text-slate-400">Você pode consultar os indicadores, mas não possui a permissão de acesso à Evolução das Esteiras necessária para os apontamentos detalhados.</p>}
       {busy && <p role="status">Carregando indicadores…</p>}
-      {error && <p role="alert" className="text-rose-400">{error}</p>}
+      {error && <p role="alert" className="text-rose-300">{error}</p>}
       {!busy && !error && (mode === 'tree' || !selected) && <>
         <h2 className="font-bold text-slate-100">Esteiras por situação</h2>
         <CategoryChart categories={categories} selected={selected} onSelect={select} enabled={canDetail}/>
@@ -198,7 +198,7 @@ export function DashboardDrillDownPage() {
           <button type="button" className={buttonClass} onClick={reset}>Voltar às situações</button>
         </div>
         {detailBusy && <p role="status">Carregando esteiras…</p>}
-        {detailError && <p role="alert" className="text-rose-400">{detailError}</p>}
+        {detailError && <p role="alert" className="text-rose-300">{detailError}</p>}
         {detail && <>
           <p className="text-xs text-slate-400">Exibindo {detail.items.length ? detail.offset + 1 : 0}–{end} de {total} esteiras. Horas acumuladas; saldo por atividade aberta, sem compensar excedentes.</p>
           {detail.items.length === 0 && <p>Nenhuma esteira encontrada nesta página.</p>}
