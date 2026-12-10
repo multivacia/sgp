@@ -25,7 +25,7 @@ describe('Pendências de produção', () => {
   it('gera as três abas e durações numéricas equivalentes ao relatório', async () => {
     const report = buildPendingReport([row], q)
     const workbook = new ExcelJS.Workbook()
-    await workbook.xlsx.load(await buildProductionPendingWorkbook(report) as unknown as ExcelJS.Buffer)
+    await workbook.xlsx.load(await buildProductionPendingWorkbook(report) as unknown as ArrayBuffer)
     expect(workbook.worksheets.map(s => s.name)).toEqual(['Resumo Geral', 'Por Colaborador', 'Atividades Pendentes'])
     expect(workbook.getWorksheet('Resumo Geral')!.getCell('C5').value).toBeCloseTo(90 / 1440)
     expect(workbook.getWorksheet('Atividades Pendentes')!.getCell('F5').value).toBeCloseTo(90 / 1440)
