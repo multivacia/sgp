@@ -69,7 +69,7 @@ function collectActivitiesFromTasks(tasks: readonly TaskProgressItemDto[]): Acti
   return tasks.flatMap((task) => collectActivitiesFromSectors(task.sectors))
 }
 
-function buildProgressTree(
+export function buildProgressTree(
   conveyors: Awaited<ReturnType<typeof listConveyorsForProgress>>,
   steps: Awaited<ReturnType<typeof listStepHierarchyForConveyors>>,
   timeEntries: Awaited<ReturnType<typeof listTimeEntriesForConveyors>>,

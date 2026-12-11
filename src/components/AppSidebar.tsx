@@ -51,6 +51,7 @@ function ShellNavRouteIcon({ route, className }: { route: string; className?: st
           <path strokeLinecap="round" strokeLinejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4M17 8v12m0 0l4-4m-4 4l-4-4" />
         </svg>
       )
+    case '/app/dashboard-novo':
     case '/app/dashboard':
       return (
         <svg className={cn} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} aria-hidden>

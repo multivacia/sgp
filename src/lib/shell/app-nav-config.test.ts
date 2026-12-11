@@ -60,3 +60,14 @@ describe('Pendências de Produção', () => {
     expect(filterShellNavItems(GESTAO_NAV_ITEMS, () => false, () => false).some(item => item.to === route)).toBe(false)
   })
 })
+
+describe('Dashboard experimental', () => {
+  it('mantém o menu anterior e cria uma rota independente com badge e permissões iguais', () => {
+    const old = GESTAO_NAV_ITEMS.find(item => item.to === '/app/dashboard')
+    const next = GESTAO_NAV_ITEMS.find(item => item.to === '/app/dashboard-novo')
+    expect(old?.showNovoBadge).toBeFalsy()
+    expect(next).toMatchObject({ label: 'Dashboard', showNovoBadge: true, anyOfPermissions: old?.anyOfPermissions })
+    expect(GESTAO_NAV_ITEMS.indexOf(next!)).toBe(GESTAO_NAV_ITEMS.indexOf(old!) + 1)
+    expect(filterShellNavItems(GESTAO_NAV_ITEMS, () => false, () => false)).not.toContain(next)
+  })
+})

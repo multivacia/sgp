@@ -84,6 +84,14 @@ export const GESTAO_NAV_ITEMS: ShellNavItem[] = [
     anyOfPermissions: ['dashboard.view_operational', 'dashboard.view_executive'],
   },
   {
+    to: '/app/dashboard-novo',
+    label: 'Dashboard',
+    section: 'gestao',
+    navGroup: 'gestao',
+    anyOfPermissions: ['dashboard.view_operational', 'dashboard.view_executive'],
+    showNovoBadge: true,
+  },
+  {
     to: '/app/planejamento-semanal',
     label: 'Planejamento',
     section: 'gestao',
