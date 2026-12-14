@@ -4,6 +4,7 @@ import {
   displayUsuarioObservacoes,
   extractWizardTempoTotalPrevistoMin,
   parseWizardExtrasFromPersisted,
+  validateWizardPlannedDates,
   matchesWizardPlannedDateFilters,
   matchesPlannedDateFilters,
   parseWizardPrazoForDisplay,
@@ -138,5 +139,23 @@ describe('datas previstas estruturadas', () => {
     expect(parseWizardPrazoForDisplay('15 dias', null, null)).toEqual({
       inicioPrevisto: null, fimPrevisto: null, prazoLegado: '15 dias',
     })
+  })
+})
+
+
+describe('datas previstas obrigatórias', () => {
+  it.each([
+    ['', '2026-12-15'], ['2026-12-07', ''], ['2026-02-30','2026-03-01'], ['2026-12-16','2026-12-15'],
+  ])('rejeita %s a %s', (inicioPrevisto, fimPrevisto) => {
+    expect(validateWizardPlannedDates({ inicioPrevisto, fimPrevisto })).not.toBeNull()
+  })
+  it('aceita mesmo dia e recupera datas nativas na alteração', () => {
+    const extras = parseWizardExtrasFromPersisted(baseDados, '2026-12-15', '2026-12-15')
+    expect(validateWizardPlannedDates(extras)).toBeNull()
+    expect(extras).toEqual({ inicioPrevisto:'2026-12-15', fimPrevisto:'2026-12-15' })
+    expect(parseWizardExtrasFromPersisted({ ...baseDados, prazoEstimado:'15/12/2026' })).toEqual({ inicioPrevisto:'', fimPrevisto:'2026-12-15' })
+  })
+  it('não restaura o prazo anterior se os campos forem apagados', () => {
+    expect(buildDadosParaApi({ ...baseDados, prazoEstimado:'2026-12-15' }, { inicioPrevisto:'', fimPrevisto:'' }).prazoEstimado).toBe('')
   })
 })

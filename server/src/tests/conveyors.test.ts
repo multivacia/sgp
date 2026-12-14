@@ -33,7 +33,7 @@ function minimalValidBody() {
       placa: '',
       observacoes: '',
       responsavel: '',
-      prazoEstimado: '',
+      prazoEstimado: 'Início previsto: 2026-12-01 · Fim previsto: 2026-12-31',
       prioridade: 'media' as const,
       colaboradorId: null,
     },

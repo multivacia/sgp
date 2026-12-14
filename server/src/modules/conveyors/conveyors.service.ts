@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { parseConveyorPlannedDeadline, validateConveyorPlannedDates } from './conveyorPlannedDates.js'
 import { DatabaseError } from 'pg'
 import type pg from 'pg'
 import { AppError } from '../../shared/errors/AppError.js'
@@ -110,41 +111,22 @@ function requireUserReasonOutsideBacklog(
   return reason
 }
 
-const PRAZO_INICIO_RE = /In[ií]cio previsto:\s*(.+?)(?:\s*[·•|]\s*|$)/i
-const PRAZO_FIM_RE = /Fim previsto:\s*(.+)$/i
-
-/** Extrai YYYY-MM-DD de data civil (com ou sem horário) sem Date/UTC. */
-function extractCivilDateYmd(raw: string): string | null {
-  const m = /^(\d{4}-\d{2}-\d{2})(?:T\d{2}:\d{2}(?::\d{2})?)?/.exec(raw.trim())
-  return m?.[1] ?? null
+/** Valida antes de normalizar, para não truncar um valor inválido e aceitar outro. */
+function normalizePrazoEstimadoForPersistence(prazoEstimado: string | null | undefined): string {
+  const { error, start, end } = parseConveyorPlannedDeadline(prazoEstimado)
+  if (error) throw new AppError(error, 422, ErrorCodes.VALIDATION_ERROR)
+  return `Início previsto: ${start}T00:00:01 · Fim previsto: ${end}T23:59:59`
 }
 
-/**
- * Normaliza prazoEstimado do contrato wizard antes de gravar:
- * início → YYYY-MM-DDT00:00:01 · término → YYYY-MM-DDT23:59:59.
- * Preserva o formato "Início previsto: … · Fim previsto: …".
- */
-function normalizePrazoEstimadoForPersistence(
-  prazoEstimado: string | undefined,
-): string | undefined {
-  if (prazoEstimado === undefined) return undefined
-  const trimmed = prazoEstimado.trim()
-  if (!trimmed) return prazoEstimado
-
-  const inicioRaw = trimmed.match(PRAZO_INICIO_RE)?.[1]?.trim() ?? null
-  const fimRaw = trimmed.match(PRAZO_FIM_RE)?.[1]?.trim() ?? null
-  if (!inicioRaw && !fimRaw) return prazoEstimado
-
-  const parts: string[] = []
-  if (inicioRaw) {
-    const civil = extractCivilDateYmd(inicioRaw)
-    parts.push(`Início previsto: ${civil ? `${civil}T00:00:01` : inicioRaw}`)
-  }
-  if (fimRaw) {
-    const civil = extractCivilDateYmd(fimRaw)
-    parts.push(`Fim previsto: ${civil ? `${civil}T23:59:59` : fimRaw}`)
-  }
-  return parts.join(' · ')
+function assertPersistedConveyorPlannedDates(row: {
+  estimated_deadline: string | null
+  planned_start_date?: string | null
+  planned_end_date?: string | null
+}): void {
+  const error = row.planned_start_date !== undefined || row.planned_end_date !== undefined
+    ? validateConveyorPlannedDates(row.planned_start_date, row.planned_end_date)
+    : parseConveyorPlannedDeadline(row.estimated_deadline).error
+  if (error) throw new AppError(error, 422, ErrorCodes.VALIDATION_ERROR)
 }
 
 function emptyToNull(s: string | undefined): string | null {
@@ -734,6 +716,7 @@ export async function serviceCreateConveyor(
   const totals = computeTotals(body)
 
   const dados = body.dados
+  const validatedDeadline = normalizePrazoEstimadoForPersistence(dados.prazoEstimado)
   if (dados.colaboradorId) {
     const ok = await collaboratorExists(pool, dados.colaboradorId)
     if (!ok) {
@@ -833,7 +816,7 @@ export async function serviceCreateConveyor(
       plate: emptyToNull(dados.placa),
       initial_notes: emptyToNull(stripConveyorPlanningTempoFromNotes(dados.observacoes)),
       responsible: emptyToNull(dados.responsavel),
-      estimated_deadline: emptyToNull(normalizePrazoEstimadoForPersistence(dados.prazoEstimado)),
+      estimated_deadline: validatedDeadline,
       priority,
       origin_register: body.originType,
       base_ref_snapshot: body.baseId ?? null,
@@ -930,6 +913,8 @@ export async function servicePatchConveyorDados(
 
   // reason nunca vai para colunas de conveyors — só evento operacional.
   const { reason: reasonFromBody, ...dadosFields } = body
+  if (dadosFields.prazoEstimado === undefined) assertPersistedConveyorPlannedDates(existing)
+  else normalizePrazoEstimadoForPersistence(dadosFields.prazoEstimado)
 
   const patch: PatchConveyorDadosFields = {}
   const changedFields: string[] = []
@@ -1172,6 +1157,7 @@ export async function serviceApplyConveyorStructureDiff(
       return null
     }
 
+    assertPersistedConveyorPlannedDates(existing)
     const activeNodes = await listActiveConveyorNodesByConveyorId(client, conveyorId)
     const computed = computeConveyorStructureDiff({
       options: structureBody.options,

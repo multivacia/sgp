@@ -84,6 +84,7 @@ import { ConveyorEditReasonDialog } from './ConveyorEditReasonDialog'
 import {
   buildDadosParaApi,
   parseWizardExtrasFromPersisted,
+  validateWizardPlannedDates,
   stripWizardPlanningFromObservacoes,
   type WizardExtras,
 } from './conveyorBasicDataExtras'
@@ -260,7 +261,7 @@ export function ConveyorCreateEditPage({ mode }: { mode: Mode }) {
 
   const applyLoadedDetail = useCallback((loadedDetail: ConveyorDetail) => {
     const dd = detailToDados(loadedDetail)
-    const ex0 = parseWizardExtrasFromPersisted(dd)
+    const ex0 = parseWizardExtrasFromPersisted(dd, loadedDetail.plannedStartDate, loadedDetail.plannedEndDate)
     const cleanedDados = {
       ...dd,
       observacoes: stripWizardPlanningFromObservacoes(dd.observacoes ?? ''),
@@ -749,6 +750,8 @@ export function ConveyorCreateEditPage({ mode }: { mode: Mode }) {
 
   async function persistEditChanges(editReason?: string) {
     if (!detailId) throw new Error('ID da esteira ausente para atualização.')
+    const dateError = validateWizardPlannedDates(extras)
+    if (dateError) throw new Error(dateError)
     const dadosApi = buildDadosParaApi(dados, extras)
     const assignMap: Record<string, CreateConveyorStepAssigneeInput[]> = {}
     for (const op of manualRoots)
@@ -810,6 +813,12 @@ export function ConveyorCreateEditPage({ mode }: { mode: Mode }) {
   }
 
   async function handleSubmit() {
+    const dateError = validateWizardPlannedDates(extras)
+    if (dateError) {
+      setAba('dados')
+      setSubmitError(dateError)
+      return
+    }
     if (shouldValidateStructureOnSubmit({ mode, hasStructureChanges })) {
       const s = validateManualStructure(manualRoots)
       const a = validateManualStepAssignees(manualRoots, manualAloc)
@@ -1171,6 +1180,7 @@ export function ConveyorCreateEditPage({ mode }: { mode: Mode }) {
         ) : null}
       </header>
 
+      {aba === 'dados' && validateWizardPlannedDates(extras) && <SgpInlineBanner variant="neutral" message={validateWizardPlannedDates(extras)!} className="mt-4" />}
       {submitError && <SgpInlineBanner variant="error" message={submitError} className="mt-4" />}
       {dupHint && <SgpInlineBanner variant="neutral" message={dupHint} className="mt-3" />}
       {estruturaHint && <SgpInlineBanner variant="neutral" message={estruturaHint} className="mt-3" />}
@@ -1188,8 +1198,8 @@ export function ConveyorCreateEditPage({ mode }: { mode: Mode }) {
               <label className="block text-sm"><span className="text-slate-400">Veículo</span><input className="sgp-input-app mt-1 w-full px-3 py-2 text-slate-100" value={dados.veiculo ?? ''} onChange={(ev) => setDados((d) => ({ ...d, veiculo: ev.target.value }))} /></label>
               <label className="block text-sm"><span className="text-slate-400">Placa</span><input className="sgp-input-app mt-1 w-full px-3 py-2 font-mono uppercase text-slate-100" value={dados.placa ?? ''} onChange={(ev) => setDados((d) => ({ ...d, placa: ev.target.value }))} placeholder="ABC1D23" autoComplete="off" /></label>
               <label className="block text-sm"><span className="text-slate-400">Modelo / versão</span><input className="sgp-input-app mt-1 w-full px-3 py-2 text-slate-100" value={dados.modeloVersao ?? ''} onChange={(ev) => setDados((d) => ({ ...d, modeloVersao: ev.target.value }))} placeholder="Ex.: 1.0 · 4 portas" autoComplete="off" /></label>
-              <label className="block text-sm"><span className="text-slate-400">Início previsto</span><input type="date" className="sgp-input-app mt-1 w-full px-3 py-2 text-slate-100" value={extras.inicioPrevisto} onChange={(ev) => setExtras((x) => ({ ...x, inicioPrevisto: ev.target.value }))} /></label>
-              <label className="block text-sm"><span className="text-slate-400">Fim previsto</span><input type="date" className="sgp-input-app mt-1 w-full px-3 py-2 text-slate-100" value={extras.fimPrevisto} onChange={(ev) => setExtras((x) => ({ ...x, fimPrevisto: ev.target.value }))} /></label>
+              <label className="block text-sm"><span className="text-slate-400">Início previsto *</span><input type="date" required className="sgp-input-app mt-1 w-full px-3 py-2 text-slate-100" value={extras.inicioPrevisto} onChange={(ev) => setExtras((x) => ({ ...x, inicioPrevisto: ev.target.value }))} /></label>
+              <label className="block text-sm"><span className="text-slate-400">Fim previsto *</span><input type="date" required min={extras.inicioPrevisto || undefined} className="sgp-input-app mt-1 w-full px-3 py-2 text-slate-100" value={extras.fimPrevisto} onChange={(ev) => setExtras((x) => ({ ...x, fimPrevisto: ev.target.value }))} /></label>
               <label className="block text-sm md:col-span-2">
                 <span className="text-slate-400">Responsável</span>
                 <select className="sgp-input-app mt-1 w-full px-3 py-2 text-slate-100" value={selectResponsavel} disabled={responsaveis.status !== 'ready'} onChange={(ev) => {

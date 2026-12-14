@@ -54,14 +54,6 @@ function parseWizardPrazoRawParts(prazo: string): { inicio: string | null; fim: 
   return { inicio, fim }
 }
 
-/** Extrai YYYY-MM-DD da string civil sem Date/UTC (evita deslocamento de dia). */
-function stripToCivilDate(raw: string | null): string {
-  if (!raw) return ''
-  const trimmed = raw.trim()
-  const m = /^(\d{4}-\d{2}-\d{2})/.exec(trimmed)
-  return m?.[1] ?? trimmed
-}
-
 /** Data civil estrita para filtros: não converte o horário nem aceita prazo textual livre. */
 function plannedCivilDate(raw: string | null): string {
   const value = raw?.trim() ?? ''
@@ -116,13 +108,22 @@ export function stripWizardPlanningFromObservacoes(observacoes: string): string 
 
 export function parseWizardExtrasFromPersisted(
   dados: Pick<CreateConveyorDados, 'prazoEstimado' | 'observacoes'>,
+  plannedStartDate?: string | null,
+  plannedEndDate?: string | null,
 ): WizardExtras {
-  const prazo = dados.prazoEstimado ?? ''
-  const { inicio, fim } = parseWizardPrazoRawParts(prazo)
-  return {
-    inicioPrevisto: stripToCivilDate(inicio),
-    fimPrevisto: stripToCivilDate(fim),
-  }
+  const { start, end } = plannedStartDate !== undefined || plannedEndDate !== undefined
+    ? { start: plannedStartDate ?? '', end: plannedEndDate ?? '' }
+    : resolveWizardPlannedDates(dados.prazoEstimado)
+  return { inicioPrevisto: start, fimPrevisto: end }
+}
+
+/** Validação antes de qualquer gravação da criação/alteração. */
+export function validateWizardPlannedDates(extras: WizardExtras): string | null {
+  const { inicioPrevisto: start, fimPrevisto: end } = extras
+  if (!start || !end) return 'Informe o início e o fim previstos da esteira.'
+  if (!isValidIsoDate(start) || !isValidIsoDate(end)) return 'Informe datas previstas válidas.'
+  if (start > end) return 'O início previsto não pode ser posterior ao fim previsto.'
+  return null
 }
 
 export function buildDadosParaApi(
@@ -136,7 +137,7 @@ export function buildDadosParaApi(
   if (extras.fimPrevisto.trim()) {
     prazoPartes.push(`Fim previsto: ${extras.fimPrevisto.trim()}`)
   }
-  const prazoEstimado = prazoPartes.length > 0 ? prazoPartes.join(' · ') : dados.prazoEstimado
+  const prazoEstimado = prazoPartes.join(' · ')
 
   const observacoes = stripWizardPlanningFromObservacoes(dados.observacoes ?? '')
   return { ...dados, prazoEstimado, observacoes }

@@ -21,7 +21,7 @@ import {
   type JornadaStepDefinition,
   type JornadaStepId,
 } from './novaEsteiraTotemUi'
-import type { WizardExtras } from '../conveyorBasicDataExtras'
+import { validateWizardPlannedDates, type WizardExtras } from '../conveyorBasicDataExtras'
 
 export type NovaEsteiraCreateTotemShellProps = {
   dados: CreateConveyorDados
@@ -176,8 +176,9 @@ export function NovaEsteiraCreateTotemShell(props: NovaEsteiraCreateTotemShellPr
 
   const jornadaSteps = useMemo(() => deriveJornadaStepperSteps(dados.nome, estruturaOk), [dados.nome, estruturaOk])
 
-  const pendencias = pendenciasParaResumo(dados.nome, manualRoots, manualAloc)
-  const podeCriar = estruturaOk && dados.nome.trim().length > 0
+  const dateError = validateWizardPlannedDates(extras)
+  const pendencias = [...pendenciasParaResumo(dados.nome, manualRoots, manualAloc), ...(dateError ? [dateError] : [])]
+  const podeCriar = estruturaOk && dados.nome.trim().length > 0 && !dateError
   const matrixLabel = matrixLabelFromRoots(manualRoots, matrizes)
   const totalPlannedDisplay = formatTotalPlannedMinutesDisplay(manualRoots)
   const nTarefas = manualRoots.length
@@ -355,18 +356,21 @@ export function NovaEsteiraCreateTotemShell(props: NovaEsteiraCreateTotemShellPr
               />
             </label>
             <label className="block text-sm">
-              <span className="text-slate-400">Início previsto</span>
+              <span className="text-slate-400">Início previsto *</span>
               <input
                 type="date"
+                required
                 className="sgp-input-app mt-1 w-full px-3 py-2 text-slate-100"
                 value={extras.inicioPrevisto}
                 onChange={(ev) => setExtras((x) => ({ ...x, inicioPrevisto: ev.target.value }))}
               />
             </label>
             <label className="block text-sm">
-              <span className="text-slate-400">Fim previsto</span>
+              <span className="text-slate-400">Fim previsto *</span>
               <input
                 type="date"
+                required
+                min={extras.inicioPrevisto || undefined}
                 className="sgp-input-app mt-1 w-full px-3 py-2 text-slate-100"
                 value={extras.fimPrevisto}
                 onChange={(ev) => setExtras((x) => ({ ...x, fimPrevisto: ev.target.value }))}
