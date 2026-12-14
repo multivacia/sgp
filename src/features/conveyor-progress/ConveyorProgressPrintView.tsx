@@ -257,8 +257,11 @@ function describeAppliedFilters(filters: ConveyorProgressFiltersState): string {
   const parts: string[] = []
   if (filters.search) parts.push(`Esteira: ${filters.search}`)
   if (filters.operationalStatus) parts.push(`Status: ${filters.operationalStatus}`)
+  if (filters.plannedStartFrom || filters.plannedEndTo) {
+    parts.push(`Período previsto: ${filters.plannedStartFrom || '…'} – ${filters.plannedEndTo || '…'}`)
+  }
   if (filters.timeEntryFrom || filters.timeEntryTo) {
-    parts.push(`Período: ${filters.timeEntryFrom || '…'} – ${filters.timeEntryTo || '…'}`)
+    parts.push(`Período dos apontamentos: ${filters.timeEntryFrom || '…'} – ${filters.timeEntryTo || '…'}`)
   }
   if (filters.collaboratorId) parts.push('Colaborador filtrado')
   if (filters.onlyExceeded) parts.push('Somente excedidas')

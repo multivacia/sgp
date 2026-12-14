@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { isValidIsoDate, operationalDayRangeIso } from '../../domain/operational/workDate'
 import { CONVEYOR_OPERATIONAL_STATUS_LABELS } from '../../domain/conveyors/conveyorOperationalStatus'
 import type { ConveyorOperationalStatus } from '../../domain/conveyors/conveyor.types'
 import {
@@ -14,6 +15,9 @@ export type ConveyorProgressFiltersState = {
   timeEntryTo: string
   collaboratorId: string
   onlyExceeded: boolean
+  plannedStartFrom?: string
+  plannedEndTo?: string
+  allocation?: string
 }
 
 export const EMPTY_CONVEYOR_PROGRESS_FILTERS: ConveyorProgressFiltersState = {
@@ -23,6 +27,9 @@ export const EMPTY_CONVEYOR_PROGRESS_FILTERS: ConveyorProgressFiltersState = {
   timeEntryTo: '',
   collaboratorId: '',
   onlyExceeded: false,
+  plannedStartFrom: '',
+  plannedEndTo: '',
+  allocation: 'ALL',
 }
 
 type CollaboratorOption = { id: string; label: string }
@@ -40,6 +47,10 @@ type Props = {
   pdfOrientation: ConveyorProgressPdfOrientation
   onPdfOrientationChange: (next: ConveyorProgressPdfOrientation) => void
   selectionHint?: string
+  onExportExcel?: () => void
+  excelDisabled?: boolean
+  exporting?: boolean
+  filterError?: string | null
 }
 
 export function ConveyorProgressFilters({
@@ -55,6 +66,10 @@ export function ConveyorProgressFilters({
   pdfOrientation,
   onPdfOrientationChange,
   selectionHint,
+  onExportExcel,
+  excelDisabled,
+  exporting,
+  filterError,
 }: Props) {
   const patch = (partial: Partial<ConveyorProgressFiltersState>) =>
     onChange({ ...filters, ...partial })
@@ -64,7 +79,14 @@ export function ConveyorProgressFilters({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200/90 bg-white px-4 py-3 shadow-sm">
-        <FilterField label="Período" className="min-w-[10rem]">
+        <FilterField label="Período previsto das esteiras" className="min-w-[10rem]">
+          <div className="flex items-center gap-1.5">
+            <input type="date" aria-label="Início previsto a partir de" className="conveyor-progress-filter-input w-full min-w-[7rem]" value={filters.plannedStartFrom ?? ''} onChange={e => patch({ plannedStartFrom: e.target.value })} />
+            <span>–</span>
+            <input type="date" aria-label="Fim previsto até" className="conveyor-progress-filter-input w-full min-w-[7rem]" value={filters.plannedEndTo ?? ''} onChange={e => patch({ plannedEndTo: e.target.value })} />
+          </div>
+        </FilterField>
+        <FilterField label="Período dos apontamentos (Evolução)" className="min-w-[10rem]">
           <div className="flex items-center gap-1.5 text-xs text-slate-600">
             <input
               type="date"
@@ -103,7 +125,9 @@ export function ConveyorProgressFilters({
             value={filters.operationalStatus}
             onChange={(e) => patch({ operationalStatus: e.target.value })}
           >
-            <option value="">Todos</option>
+            <option value="">Todas</option>
+            <option value="PRODUCTION">Em produção</option>
+            <option value="OPEN">Abertas (inclui planejamento)</option>
             {(Object.keys(CONVEYOR_OPERATIONAL_STATUS_LABELS) as ConveyorOperationalStatus[]).map(
               (key) => (
                 <option key={key} value={key}>
@@ -129,6 +153,8 @@ export function ConveyorProgressFilters({
           <span aria-hidden>▾</span> Filtros
         </button>
 
+        <button type="button" className="sgp-cta-secondary" onClick={() => onChange({ ...EMPTY_CONVEYOR_PROGRESS_FILTERS })}>Limpar filtros</button>
+        {onExportExcel ? <button type="button" className="sgp-cta-primary disabled:opacity-45" disabled={excelDisabled || exporting} onClick={onExportExcel}>{exporting ? 'Exportando…' : 'Exportar Excel'}</button> : null}
         <div className="ml-auto flex flex-col items-end gap-1">
           <div className="flex items-end gap-2">
           <label className="flex flex-col gap-1 text-[11px] font-medium text-slate-500">
@@ -164,9 +190,10 @@ export function ConveyorProgressFilters({
         </div>
       </div>
 
+      {filterError ? <p role="alert" className="text-sm text-rose-300">{filterError}</p> : null}
       {advancedOpen ? (
         <div className="grid gap-4 rounded-xl border border-slate-200/80 bg-white px-4 py-4 shadow-sm md:grid-cols-2 lg:grid-cols-3">
-          <FilterField label="Colaborador">
+          <FilterField label="Colaborador (autor / alocação)">
             <select
               className="conveyor-progress-filter-input w-full"
               value={filters.collaboratorId}
@@ -182,6 +209,11 @@ export function ConveyorProgressFilters({
             </select>
           </FilterField>
 
+          <FilterField label="Distribuição (Pendências)">
+            <select className="conveyor-progress-filter-input w-full" value={filters.allocation ?? 'ALL'} onChange={e => patch({ allocation: e.target.value })}>
+              <option value="ALL">Todas</option><option value="ASSIGNED">Com colaborador único</option><option value="UNASSIGNED">Sem colaborador definido</option><option value="MULTIPLE">Múltiplos colaboradores</option>
+            </select>
+          </FilterField>
           <label className="flex items-center gap-2 self-end pb-2">
             <input
               type="checkbox"
@@ -189,7 +221,7 @@ export function ConveyorProgressFilters({
               checked={filters.onlyExceeded}
               onChange={(e) => patch({ onlyExceeded: e.target.checked })}
             />
-            <span className="text-sm text-slate-700">Somente com tempo excedido</span>
+            <span className="text-sm text-slate-700">Somente com tempo excedido (Evolução)</span>
           </label>
         </div>
       ) : null}
@@ -231,10 +263,8 @@ function formatPeriodLabel(from: string, to: string): string | null {
 }
 
 export function filtersToApiParams(filters: ConveyorProgressFiltersState) {
-  const toIsoStart = (date: string) =>
-    date ? new Date(`${date}T00:00:00`).toISOString() : undefined
-  const toIsoEnd = (date: string) =>
-    date ? new Date(`${date}T23:59:59.999`).toISOString() : undefined
+  const toIsoStart = (date: string) => date ? operationalDayRangeIso(date, date).from : undefined
+  const toIsoEnd = (date: string) => date ? operationalDayRangeIso(date, date).to : undefined
 
   return {
     search: filters.search.trim() || undefined,
@@ -243,5 +273,18 @@ export function filtersToApiParams(filters: ConveyorProgressFiltersState) {
     timeEntryTo: toIsoEnd(filters.timeEntryTo),
     collaboratorId: filters.collaboratorId || undefined,
     onlyExceeded: filters.onlyExceeded || undefined,
+    plannedStartFrom: filters.plannedStartFrom || undefined,
+    plannedEndTo: filters.plannedEndTo || undefined,
+    allocation: filters.allocation ?? 'ALL',
   }
+}
+
+export function validateOverviewFilters(filters: ConveyorProgressFiltersState): string | null {
+  for (const value of [filters.plannedStartFrom, filters.plannedEndTo, filters.timeEntryFrom, filters.timeEntryTo])
+    if (value && !isValidIsoDate(value)) return 'Informe datas válidas.'
+  if (filters.plannedStartFrom && filters.plannedEndTo && filters.plannedStartFrom > filters.plannedEndTo)
+    return 'A data inicial prevista não pode ser posterior à final.'
+  if (filters.timeEntryFrom && filters.timeEntryTo && filters.timeEntryFrom > filters.timeEntryTo)
+    return 'A data inicial dos apontamentos não pode ser posterior à final.'
+  return null
 }

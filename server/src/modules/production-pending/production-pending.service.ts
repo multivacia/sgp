@@ -28,7 +28,7 @@ function add(t: Totals, row: PendingRow) {
   t.minutes += row.remainingMinutes
   if (row.allocation !== 'ASSIGNED') t.unassignedMinutes += row.remainingMinutes
 }
-export function buildPendingReport(source: PendingSourceRow[], query: PendingQuery) {
+export function buildPendingReport(source: PendingSourceRow[], query: PendingQuery, collaboratorId?: string) {
   const items: PendingRow[] = []
   for (const row of source) {
     if (['COMPLETED', 'ABORTED'].includes(row.activityStatus ?? '')) continue
@@ -37,6 +37,7 @@ export function buildPendingReport(source: PendingSourceRow[], query: PendingQue
     const remainingMinutes = Math.max(0, plannedMinutes - realizedMinutes)
     if (remainingMinutes <= 0) continue
     const assignees = [...new Map(row.assignees.map(a => [a.id, a])).values()]
+    if (collaboratorId && !assignees.some(a => a.id === collaboratorId)) continue
     const allocation = assignees.length === 1 ? 'ASSIGNED' : assignees.length === 0 ? 'UNASSIGNED' : 'MULTIPLE'
     if (query.allocation !== 'ALL' && query.allocation !== allocation) continue
     const collaborator = allocation === 'ASSIGNED' ? assignees[0]!.name
@@ -65,7 +66,11 @@ export function buildPendingReport(source: PendingSourceRow[], query: PendingQue
 }
 export type PendingReport = ReturnType<typeof buildPendingReport>
 
-export async function serviceProductionPending(pool: pg.Pool, query: PendingQuery): Promise<PendingReport> {
+export async function serviceProductionPending(
+  pool: pg.Pool, query: PendingQuery,
+  scope?: { conveyorIds: string[]; collaboratorId?: string },
+): Promise<PendingReport> {
+  if (scope && scope.conveyorIds.length === 0) return buildPendingReport([], query, scope.collaboratorId)
   const production = ['A_INICIAR', 'EM_ANDAMENTO']
   const statuses = query.status === 'PRODUCTION' ? production : query.status === 'OPEN'
     ? [...production, 'AGUARDANDO_PLANEJAMENTO', 'EM_PLANEJAMENTO'] : [query.status]
@@ -82,6 +87,7 @@ export async function serviceProductionPending(pool: pg.Pool, query: PendingQuer
       WHERE cv.deleted_at IS NULL AND cv.operational_status = ANY($1::text[])
         AND COALESCE(step.operational_status, 'PENDING') NOT IN ('COMPLETED', 'ABORTED')
         AND ($2::text = '' OR strpos(lower(concat_ws(' ', cv.code, cv.name)), lower($2::text)) > 0)
+        AND ($3::uuid[] IS NULL OR cv.id = ANY($3::uuid[]))
     ), realized AS (
       SELECT te.conveyor_node_id, SUM(te.minutes) AS minutes
       FROM conveyor_time_entries te JOIN selected_steps s ON s.step_id = te.conveyor_node_id
@@ -99,7 +105,7 @@ export async function serviceProductionPending(pool: pg.Pool, query: PendingQuer
     FROM selected_steps s LEFT JOIN realized r ON r.conveyor_node_id = s.step_id
     LEFT JOIN assignments a ON a.conveyor_node_id = s.step_id
     ORDER BY s.code NULLS LAST, s.conveyor_name, s.conveyor_id, s.task_order, s.sector_order, s.step_order, s.step_id`,
-    [statuses, query.os],
+    [statuses, query.os, scope?.conveyorIds ?? null],
   )
-  return buildPendingReport(result.rows, query)
+  return buildPendingReport(result.rows, query, scope?.collaboratorId)
 }

@@ -263,6 +263,7 @@ export function buildProgressTree(
 export async function serviceConveyorProgress(
   pool: pg.Pool,
   query: ConveyorProgressQuery,
+  scopedConveyors?: Awaited<ReturnType<typeof listConveyorsForProgress>>,
 ): Promise<ConveyorProgressResponseDto> {
   const emptySummary = {
     timeEfficiency: consolidateWeightedTimeEfficiency([]),
@@ -275,7 +276,7 @@ export async function serviceConveyorProgress(
     collaboratorId: query.collaboratorId,
   }
 
-  let conveyors = await listConveyorsForProgress(pool, filters)
+  let conveyors = scopedConveyors ?? await listConveyorsForProgress(pool, filters)
   if (conveyors.length === 0) {
     return { items: [], summary: emptySummary }
   }
