@@ -5,6 +5,7 @@ import {
   extractWizardTempoTotalPrevistoMin,
   parseWizardExtrasFromPersisted,
   matchesWizardPlannedDateFilters,
+  matchesPlannedDateFilters,
   parseWizardPrazoForDisplay,
   stripWizardPlanningFromObservacoes,
 } from './conveyorBasicDataExtras'
@@ -118,5 +119,24 @@ describe('matchesWizardPlannedDateFilters', () => {
     expect(matchesWizardPlannedDateFilters(null, '', '')).toBe(true)
     expect(matchesWizardPlannedDateFilters(null, '2026-12-01', '')).toBe(false)
     expect(matchesWizardPlannedDateFilters('15 dias', '', '2026-12-15')).toBe(false)
+  })
+})
+
+
+describe('datas previstas estruturadas', () => {
+  it('aplica limites inclusivos e mantém linhas sem data quando não há filtro', () => {
+    expect(matchesPlannedDateFilters('2026-12-07', '2026-12-15', '2026-12-07', '2026-12-15')).toBe(true)
+    expect(matchesPlannedDateFilters(null, '2026-12-15', '2026-12-07', '')).toBe(false)
+    expect(matchesPlannedDateFilters('2026-12-07', null, '', '2026-12-15')).toBe(false)
+    expect(matchesPlannedDateFilters(null, null, '', '')).toBe(true)
+    expect(matchesPlannedDateFilters('2026-12-07', '2026-12-15', '2026-12-16', '2026-12-15')).toBe(false)
+  })
+  it('prefere as colunas nativas e preserva o prazo legado inválido', () => {
+    expect(parseWizardPrazoForDisplay('texto anterior', '2026-12-07', '2026-12-15')).toEqual({
+      inicioPrevisto: '07/12/2026', fimPrevisto: '15/12/2026', prazoLegado: null,
+    })
+    expect(parseWizardPrazoForDisplay('15 dias', null, null)).toEqual({
+      inicioPrevisto: null, fimPrevisto: null, prazoLegado: '15 dias',
+    })
   })
 })

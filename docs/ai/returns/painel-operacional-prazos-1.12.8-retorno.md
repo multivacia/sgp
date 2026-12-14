@@ -1,0 +1,12 @@
+# TASK_ID: painel-operacional-prazos-1.12.8
+Data: 14/12/2026. Branch: feature/painel-operacional-prazos-1.12.8.
+Base develop: 8cab725be81f38e8eb1f8bfc78ca4a5e38edb318. Base da revisão estrutural: 4e9d2d9ba585b59279136ca57bdabdd9a5c46646.
+Status: implementação candidata, sem promoção; validação de CI, testes com PostgreSQL descartável e reconciliação do dump ainda pendentes.
+- Versão 1.12.8 mantida. Migration 0055 aditiva, DATE anuláveis, sem índices nesta etapa; texto original preservado.
+- GET /conveyors lista/detalhe devolve plannedStartDate e plannedEndDate (YYYY-MM-DD); sem conversão de fuso. A gravação continua compatível com o contrato prazoEstimado e o trigger sincroniza as colunas na transação. Escrita exclusivamente nativa e remoção do legado são etapas futuras; não autorizadas agora.
+- Painel filtra datas estruturadas, início >= limite inicial e fim <= limite final; cards globais não são filtrados. Paginação permanece no cliente. Detalhe e classificação existente de atraso de fim no Painel/Dashboard/drilldown usam a data nativa e dia civil de São Paulo. Não altera ciclo de vida, prazo de início como indicador de atraso, eventos históricos, regras de atraso dos demais módulos ou permissões.
+- Testes adicionados: filtros, exibição, drilldown e migration em schema descartável; execução ainda não confirmada. Não há checkout local completo nesta sessão. Sem benchmark ou acesso ao banco/VPS.
+- Antes de integrar: executar migration na cópia descartável do dump mascarado, validar contagens, registros sem prazo, textos não convertidos, intervalos invertidos e alteração/remoção de prazos; confirmar todos os consumidores de estimated_deadline em auditoria D01. Só então decidir promoção. Deploy e execução de migration em banco compartilhado exigem autorização.
+- Verificação sugerida: SELECT id, estimated_deadline, planned_start_date, planned_end_date FROM conveyors WHERE (NULLIF(trim(estimated_deadline),'') IS NOT NULL AND planned_start_date IS NULL AND planned_end_date IS NULL) OR planned_start_date > planned_end_date;
+- Verificação de equivalência: SELECT count(*) FROM conveyors c CROSS JOIN LATERAL sgp_conveyor_planned_dates(c.estimated_deadline) p WHERE c.planned_start_date IS DISTINCT FROM p.start_date OR c.planned_end_date IS DISTINCT FROM p.end_date; esperado 0.
+- Nenhuma alteração em main/homol/develop/VPS. Sem força de atualização. SHA final verificável na branch/PR. Uso/tokens disponíveis: INDISPONÍVEL.

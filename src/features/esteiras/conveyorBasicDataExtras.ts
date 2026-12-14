@@ -1,6 +1,6 @@
 import type { CreateConveyorDados } from '../../domain/conveyors/conveyor.types'
 import { parseFlexibleDeadlineToDate } from '../../lib/backlog/operationalBuckets'
-import { isValidIsoDate } from '../../domain/operational/workDate'
+import { formatIsoDateBr, isValidIsoDate } from '../../domain/operational/workDate'
 
 export type WizardExtras = {
   inicioPrevisto: string
@@ -85,8 +85,19 @@ export function matchesWizardPlannedDateFilters(
   const { inicio, fim } = parseWizardPrazoRawParts(prazo)
   const start = plannedCivilDate(inicio)
   const end = plannedCivilDate(inicio || fim ? fim : prazo)
-  return (!startFrom || (Boolean(start) && start >= startFrom)) &&
-    (!endTo || (Boolean(end) && end <= endTo))
+  return matchesPlannedDateFilters(start, end, startFrom, endTo)
+}
+
+/** Comparação direta das datas DATE devolvidas pela API; não interpreta texto. */
+export function matchesPlannedDateFilters(
+  start: string | null | undefined,
+  end: string | null | undefined,
+  startFrom: string,
+  endTo: string,
+): boolean {
+  if (startFrom && endTo && startFrom > endTo) return false
+  return (!startFrom || (!!start && start >= startFrom)) &&
+    (!endTo || (!!end && end <= endTo))
 }
 
 export function stripWizardPlanningFromObservacoes(observacoes: string): string {
@@ -132,8 +143,17 @@ export type WizardPrazoDisplay = {
 
 export function parseWizardPrazoForDisplay(
   prazoEstimado: string | null | undefined,
+  plannedStartDate?: string | null,
+  plannedEndDate?: string | null,
 ): WizardPrazoDisplay {
   const prazo = (prazoEstimado ?? '').trim()
+  if (plannedStartDate !== undefined || plannedEndDate !== undefined) {
+    return {
+      inicioPrevisto: plannedStartDate ? formatIsoDateBr(plannedStartDate) : null,
+      fimPrevisto: plannedEndDate ? formatIsoDateBr(plannedEndDate) : null,
+      prazoLegado: !plannedStartDate && !plannedEndDate && prazo ? prazo : null,
+    }
+  }
   if (!prazo) {
     return { inicioPrevisto: null, fimPrevisto: null, prazoLegado: null }
   }

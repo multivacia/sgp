@@ -9,7 +9,8 @@ export async function listConveyorsForDashboard(
     `
     SELECT id::text, name, code,
            operational_status::text AS operational_status,
-           estimated_deadline
+           estimated_deadline,
+           to_char(planned_end_date, 'YYYY-MM-DD') AS planned_end_date
     FROM conveyors
     WHERE deleted_at IS NULL
     ORDER BY name ASC

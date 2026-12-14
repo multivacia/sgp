@@ -17,7 +17,7 @@ export type DashboardDrillScope = DashboardOperationalDrillScope | 'ativas'
 /** Exclusivo do novo Dashboard: separa a produção liberada da produção iniciada.
  * Mantém a precedência de atraso do painel existente, sem dupla contagem. */
 export function getDashboardOperationalDrillScope(row: ConveyorRowForBucket, now = new Date()): DashboardOperationalDrillScope {
-  const bucket = getOperationalBucketForConveyor(row.operational_status, row.estimated_deadline, now)
+  const bucket = getOperationalBucketForConveyor(row.operational_status, row.estimated_deadline, now, row.planned_end_date)
   return bucket === 'em_execucao'
     ? (row.operational_status === 'A_INICIAR' ? 'a_iniciar' : 'em_andamento')
     : bucket
@@ -50,7 +50,7 @@ export function filterDashboardDrillConveyors(
       return row.operational_status === 'FINALIZADA' && completedIds.has(row.id)
     }
     if (view === 'operational') return getDashboardOperationalDrillScope(row, now) === scope
-    return getOperationalBucketForConveyor(row.operational_status, row.estimated_deadline, now) === scope
+    return getOperationalBucketForConveyor(row.operational_status, row.estimated_deadline, now, row.planned_end_date) === scope
   }).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR') || a.id.localeCompare(b.id))
 }
 

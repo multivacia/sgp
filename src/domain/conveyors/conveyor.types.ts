@@ -232,6 +232,8 @@ export type ConveyorDetail = {
   createdAt: string
   completedAt: string | null
   estimatedDeadline: string | null
+  plannedStartDate?: string | null
+  plannedEndDate?: string | null
   totalOptions: number
   totalAreas: number
   totalSteps: number
@@ -326,6 +328,8 @@ export type ConveyorListItem = {
   completedAt: string | null
   /** Prazo estimado (esteira) — usado no painel operacional / atraso. */
   estimatedDeadline: string | null
+  plannedStartDate?: string | null
+  plannedEndDate?: string | null
   totalSteps: number
   /** Seção efetiva no Painel operacional (calculada no servidor). */
   panelSection?: ConveyorPanelSection

@@ -13,7 +13,7 @@ import { BacklogFilters } from '../components/backlog/BacklogFilters'
 import { BacklogKpiCards } from '../components/backlog/BacklogKpiCards'
 import { BacklogTable } from '../components/backlog/BacklogTable'
 import { SgpContextActionsMenuProvider } from '../components/shell/SgpContextActionsMenu'
-import { matchesWizardPlannedDateFilters } from '../features/esteiras/conveyorBasicDataExtras'
+import { matchesPlannedDateFilters, matchesWizardPlannedDateFilters } from '../features/esteiras/conveyorBasicDataExtras'
 import { formatIsoDateBr } from '../domain/operational/workDate'
 import { getDataMode } from '../lib/api/env'
 import {
@@ -445,7 +445,10 @@ export function BacklogPage() {
       if (responsibleFilter && row.responsible !== responsibleFilter) {
         return false
       }
-      if (!matchesWizardPlannedDateFilters(row.estimatedDeadline, plannedStartFrom, plannedEndTo)) return false
+      const matchesDates = row.plannedStartDate !== undefined || row.plannedEndDate !== undefined
+        ? matchesPlannedDateFilters(row.plannedStartDate, row.plannedEndDate, plannedStartFrom, plannedEndTo)
+        : matchesWizardPlannedDateFilters(row.estimatedDeadline, plannedStartFrom, plannedEndTo)
+      if (!matchesDates) return false
       if (!applySituationAndWindow(row, statusFilter, daysWindow, completedPeriod)) {
         return false
       }

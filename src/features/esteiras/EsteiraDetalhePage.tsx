@@ -908,7 +908,7 @@ function EsteiraDetalheBasicoReal({ id }: { id: string | undefined }) {
     detail.code?.trim() && detail.code.length > 0
       ? detail.code
       : detail.name.trim() || detail.id
-  const prazoDisplay = parseWizardPrazoForDisplay(detail.estimatedDeadline)
+  const prazoDisplay = parseWizardPrazoForDisplay(detail.estimatedDeadline, detail.plannedStartDate, detail.plannedEndDate)
   const observacoesUsuario = displayUsuarioObservacoes(detail.initialNotes)
 
   return (
