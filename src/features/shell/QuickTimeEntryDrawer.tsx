@@ -539,6 +539,7 @@ export function QuickTimeEntryDrawer({
             }
           : {}),
       })
+      rememberListPosition(c)
       notifyOperationalDataChanged('activity_completed')
       pushToast(QUICK_TIME_ENTRY_TOAST.activityCompleted, 'success')
       setCompleteConfirmCandidate(null)

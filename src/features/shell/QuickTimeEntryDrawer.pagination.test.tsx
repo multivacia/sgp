@@ -8,6 +8,7 @@ import type { TimeEntryCandidatesResult } from '../../services/my-activities/myA
 const mocks = vi.hoisted(() => ({
   listTimeEntryCandidates: vi.fn(),
   postConveyorStepTimeEntry: vi.fn(),
+  patchConveyorStepCompletion: vi.fn(),
 }))
 
 vi.mock('../../services/my-activities/myActivitiesApiService', () => ({
@@ -18,7 +19,7 @@ vi.mock('../../services/conveyors/conveyorStepAssignmentsApiService', () => ({
   postConveyorStepTimeEntry: mocks.postConveyorStepTimeEntry,
 }))
 vi.mock('../../services/conveyors/conveyorsApiService', () => ({
-  patchConveyorStepCompletion: vi.fn(),
+  patchConveyorStepCompletion: mocks.patchConveyorStepCompletion,
 }))
 vi.mock('../../services/my-activities/extraTimeEntriesApiService', () => ({
   listExtraTimeEntryDescriptions: vi.fn(async () => []),
@@ -94,6 +95,7 @@ describe('QuickTimeEntryDrawer — "Carregar mais"', () => {
   beforeEach(() => {
     mocks.listTimeEntryCandidates.mockReset()
     mocks.postConveyorStepTimeEntry.mockReset()
+    mocks.patchConveyorStepCompletion.mockReset()
   })
   afterEach(() => cleanup())
 
@@ -223,6 +225,43 @@ describe('QuickTimeEntryDrawer — "Carregar mais"', () => {
       expect(await screen.findByText('Atividade 70')).toBeTruthy()
       expect(screen.getByTestId('quick-time-entry-list').scrollTop).toBe(420)
       expect(mocks.listTimeEntryCandidates).toHaveBeenCalledTimes(2)
+    } finally {
+      rect.mockRestore()
+    }
+  })
+
+  it('conclusão remove o card e reposiciona no seguinte após atualizar as páginas', async () => {
+    let completed = false
+    const completable = page2.map((c) => c.stepNodeId === 'step-70' ? { ...c, canCompleteStep: true } : c)
+    mocks.listTimeEntryCandidates.mockImplementation(async (opts: { cursor?: string | null }) =>
+      opts.cursor
+        ? result(completed ? completable.filter((c) => c.stepNodeId !== 'step-70') : completable, null)
+        : result(page1, 'c1'),
+    )
+    mocks.patchConveyorStepCompletion.mockImplementation(async () => {
+      completed = true
+      return {}
+    })
+    renderDrawer()
+    await screen.findByText('Atividade 50')
+    fireEvent.click(loadMoreButton())
+    const card = (await screen.findByText('Atividade 70')).closest('li')!
+    screen.getByTestId('quick-time-entry-list').scrollTop = 420
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const list = this.closest('[data-testid="quick-time-entry-list"]')
+      const top = ['os-7467-step-70', 'os-7467-step-71'].includes(this.dataset.candidateKey ?? '')
+        ? 440 - (list?.scrollTop ?? 0) : 0
+      return { top, bottom: top + 100, left: 0, right: 100, width: 100, height: 100, x: 0, y: top, toJSON() {} }
+    })
+    try {
+      fireEvent.click(within(card).getByRole('button', { name: 'Concluir atividade' }))
+      const dialog = screen.getByRole('dialog', { name: 'Concluir esta atividade?' })
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Concluir atividade' }))
+      await waitFor(() => expect(mocks.listTimeEntryCandidates).toHaveBeenCalledTimes(4))
+      await screen.findByText('Atividade 71')
+      expect(screen.queryByText('Atividade 70')).toBeNull()
+      expect(screen.getByTestId('quick-time-entry-list').scrollTop).toBe(420)
+      expect(mocks.patchConveyorStepCompletion).toHaveBeenCalledTimes(1)
     } finally {
       rect.mockRestore()
     }
