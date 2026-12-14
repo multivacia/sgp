@@ -4,6 +4,7 @@ import {
   displayUsuarioObservacoes,
   extractWizardTempoTotalPrevistoMin,
   parseWizardExtrasFromPersisted,
+  matchesWizardPlannedDateFilters,
   parseWizardPrazoForDisplay,
   stripWizardPlanningFromObservacoes,
 } from './conveyorBasicDataExtras'
@@ -92,5 +93,30 @@ describe('conveyorBasicDataExtras', () => {
     expect(stripWizardPlanningFromObservacoes(raw)).toBe('Pedido urgente')
     expect(displayUsuarioObservacoes(raw)).toBe('Pedido urgente')
     expect(extractWizardTempoTotalPrevistoMin(raw)).toBe(90)
+  })
+})
+
+
+describe('matchesWizardPlannedDateFilters', () => {
+  const prazo = 'Início previsto: 2026-12-07T00:00:01 · Fim previsto: 2026-12-15T23:59:59'
+  it('inclui limites de data e aplica os filtros independentemente', () => {
+    expect(matchesWizardPlannedDateFilters(prazo, '2026-12-07', '2026-12-15')).toBe(true)
+    expect(matchesWizardPlannedDateFilters(prazo, '2026-12-08', '')).toBe(false)
+    expect(matchesWizardPlannedDateFilters(prazo, '', '2026-12-14')).toBe(false)
+    expect(matchesWizardPlannedDateFilters(prazo, '2026-12-07', '')).toBe(true)
+    expect(matchesWizardPlannedDateFilters(prazo, '', '2026-12-15')).toBe(true)
+    expect(matchesWizardPlannedDateFilters(prazo, '2026-12-16', '2026-12-15')).toBe(false)
+  })
+  it('não desloca datas civis por fuso e aceita prazo legado apenas como fim', () => {
+    expect(matchesWizardPlannedDateFilters('2026-12-15T00:00:00.000Z', '', '2026-12-14')).toBe(false)
+    expect(matchesWizardPlannedDateFilters('15/12/2026', '', '2026-12-15')).toBe(true)
+    expect(matchesWizardPlannedDateFilters('2026-12-15', '2026-12-01', '')).toBe(false)
+  })
+  it('não confunde início com fim, nem datas inválidas com datas reais', () => {
+    expect(matchesWizardPlannedDateFilters('Início previsto: 2026-12-07', '', '2026-12-15')).toBe(false)
+    expect(matchesWizardPlannedDateFilters('Fim previsto: 2026-02-30', '', '2026-03-05')).toBe(false)
+    expect(matchesWizardPlannedDateFilters(null, '', '')).toBe(true)
+    expect(matchesWizardPlannedDateFilters(null, '2026-12-01', '')).toBe(false)
+    expect(matchesWizardPlannedDateFilters('15 dias', '', '2026-12-15')).toBe(false)
   })
 })
