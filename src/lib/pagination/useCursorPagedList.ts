@@ -62,7 +62,8 @@ export function appendUniqueByKey<T>(
  * Lista paginada por cursor com botão "Carregar mais".
  *
  * - `reload(source)`: nova geração — zera itens e cursor e busca a primeira página.
- *   Usar em mudança de filtros **e** em recarga após persistência (mesmo com os mesmos filtros).
+ *   Usar em mudança de filtros. `reload(source, true)` reconsulta todas as páginas já carregadas
+ *   para atualizar uma lista após persistência, com cursores novos e publicação única.
  * - `loadMore()`: próxima página da geração atual; ignorado enquanto há requisição em curso
  *   ou quando `nextCursor` é nulo. Em erro mantém itens e cursor (nova tentativa = `loadMore()`).
  * - `reset()`: nova geração sem buscar (ex.: pesquisa curta demais).
@@ -82,6 +83,7 @@ export function useCursorPagedList<T, P extends CursorPage<T> = CursorPage<T>>(
   const sourceRef = useRef<CursorListSource<T, P> | null>(null)
   const cursorRef = useRef<string | null>(null)
   const inFlightRef = useRef(false)
+  const pageCountRef = useRef(0)
 
   useEffect(() => {
     const generation = generationRef
@@ -94,27 +96,37 @@ export function useCursorPagedList<T, P extends CursorPage<T> = CursorPage<T>>(
   const reset = useCallback(() => {
     generationRef.current += 1
     sourceRef.current = null
+    pageCountRef.current = 0
     cursorRef.current = null
     inFlightRef.current = false
     setState(INITIAL_STATE)
   }, [])
 
-  const reload = useCallback(async (source: CursorListSource<T, P>) => {
+  const reload = useCallback(async (source: CursorListSource<T, P>, preservePages = false) => {
+    const requestedPages = preservePages ? Math.max(1, pageCountRef.current) : 1
+    // Mantém a profundidade pretendida também se uma recarga falhar e for repetida.
+    pageCountRef.current = requestedPages
     const generation = ++generationRef.current
     sourceRef.current = source
     cursorRef.current = null
     inFlightRef.current = true
     setState({ ...INITIAL_STATE, loadingFirst: true })
     try {
-      const page = await source.fetchPage(null)
-      if (generation !== generationRef.current) return
-      cursorRef.current = page.nextCursor
-      setState({
-        ...INITIAL_STATE,
-        items: appendUniqueByKey([], page.items, getKeyRef.current),
-        nextCursor: page.nextCursor,
-      })
-      source.onPage?.(page, 'first')
+      let items: T[] = []
+      let nextCursor: string | null = null
+      const pages: P[] = []
+      for (let i = 0; i < requestedPages; i++) {
+        const page = await source.fetchPage(nextCursor)
+        if (generation !== generationRef.current) return
+        pages.push(page)
+        items = appendUniqueByKey(items, page.items, getKeyRef.current)
+        nextCursor = page.nextCursor
+        if (nextCursor === null) break
+      }
+      pageCountRef.current = pages.length
+      cursorRef.current = nextCursor
+      setState({ ...INITIAL_STATE, items, nextCursor })
+      pages.forEach((page, i) => source.onPage?.(page, i === 0 ? 'first' : 'more'))
     } catch (e) {
       if (generation !== generationRef.current) return
       const message = source.onError ? source.onError(e, 'first') : DEFAULT_ERROR_MESSAGE
@@ -135,6 +147,7 @@ export function useCursorPagedList<T, P extends CursorPage<T> = CursorPage<T>>(
       const page = await source.fetchPage(cursor)
       if (generation !== generationRef.current) return
       cursorRef.current = page.nextCursor
+      pageCountRef.current += 1
       setState((s) => ({
         ...s,
         items: appendUniqueByKey(s.items, page.items, getKeyRef.current),

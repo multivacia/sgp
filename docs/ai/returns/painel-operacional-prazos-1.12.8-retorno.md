@@ -62,3 +62,6 @@ Status: implementação candidata, sem promoção; validação de CI, testes com
 
 ## UX da evolução no apontamento normal (14/12/2026)
 - Substituída lista de percentuais do componente compartilhado ActivityProgressField por barra de evolução com frases simples e referências Começo/Metade/Todo feito. Percentual numérico secundário; seleção explícita preservada, inclusive zero e manutenção do valor anterior. Sem alteração do contrato, backend, kiosk, conclusão, histórico ou banco. Testes de interação ajustados e acrescentados; execução pendente.
+
+## Preservação da posição após apontamento (14/12/2026)
+- Apontar horas: memoriza card/posição relativa na lista e reconsulta, após salvar ou concluir, as páginas já carregadas com cursores novos e filtros atuais. Reposiciona no próprio card; se removido, tenta o seguinte disponível e depois o anterior. Voltar sem salvar preserva a posição e dispensa recarga. Nova pesquisa reinicia a lista. Em falha de recarga mantém a profundidade pretendida para nova tentativa, sem reenviar o apontamento. Hook de paginação mantém comportamento anterior por padrão; opção de recarga preservada só usada neste fluxo. Sem alterações de API, regras, banco, kiosk ou ambientes. Testes ajustados/adicionados; CI e validação visual pendentes.
