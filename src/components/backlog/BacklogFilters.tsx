@@ -1,5 +1,4 @@
 import { COLABS_PAGE_SIZE_OPTIONS } from '../../lib/admin/collaboratorsListUrlState'
-import { backlogFiltersSituationLine } from '../../lib/backlog/backlogCopy'
 import type { BacklogSituationFilterValue } from '../../lib/backlog/backlogUrlParams'
 
 type Props = {
@@ -184,25 +183,12 @@ export function BacklogFilters({
           </select>
         </label>
 
-        <div className="flex w-full md:ml-auto md:w-auto">
-          <button
-            type="button"
-            disabled
-            title="Funcionalidade em desenvolvimento"
-            className="w-full cursor-not-allowed rounded-lg border border-white/10 bg-white/[0.03] px-4 py-2 text-sm font-semibold text-slate-500 shadow-sm md:w-auto"
-          >
-            Mais filtros (em breve)
-          </button>
-        </div>
       </div>
       {plannedStartFrom && plannedEndTo && plannedStartFrom > plannedEndTo ? (
         <p role="alert" className="mt-2 text-sm text-rose-300">
           O início previsto do filtro não pode ser posterior ao fim previsto.
         </p>
       ) : null}
-      <p className="mt-2 max-w-3xl text-[11px] leading-snug text-slate-500">
-        {backlogFiltersSituationLine(statusFilter)}
-      </p>
     </>
   )
 }

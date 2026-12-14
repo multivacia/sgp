@@ -59,10 +59,7 @@ import {
   backlogFilterDetailAtivas,
   backlogFilterDetailConcluidasPeriodo,
   backlogFilterDetailConcluidasWindow,
-  backlogHeaderSemanticLine,
-  backlogKpiDeckIntro,
   backlogSituationChipLabel,
-  backlogTotalsVsTableFiltered,
 } from '../lib/backlog/backlogCopy'
 import { SHOW_ARGOS_PANEL_FILTERS } from '../lib/backlog/backlogUiFlags'
 import {
@@ -554,9 +551,6 @@ export function BacklogPage() {
             Acompanhe backlog, revisão, andamento, atraso e conclusão das esteiras
             em uma visão única da operação.
           </p>
-          <p className="mt-2 max-w-2xl text-sm text-slate-400">
-            {backlogHeaderSemanticLine}
-          </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:shrink-0">
           <Link to="/app/nova-esteira" className="sgp-cta-primary">
@@ -623,7 +617,6 @@ export function BacklogPage() {
       )}
 
       <div className="space-y-3">
-        <p className="max-w-3xl text-xs text-slate-500">{backlogKpiDeckIntro}</p>
         <BacklogKpiCards
           kpis={kpis}
           activeBucket={statusFilter && statusFilter !== 'ativas' ? statusFilter : null}
@@ -633,7 +626,6 @@ export function BacklogPage() {
 
       {hasTableFilters ? (
         <div className="space-y-2 text-xs text-slate-500">
-          <p>{backlogTotalsVsTableFiltered}</p>
           <div className="flex flex-wrap items-center gap-2">
             {statusFilter === 'ativas' ? (
               <span className="inline-flex items-center rounded-full border border-sky-500/25 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-sky-200/95">

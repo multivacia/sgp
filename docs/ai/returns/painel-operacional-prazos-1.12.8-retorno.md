@@ -10,3 +10,9 @@ Status: implementação candidata, sem promoção; validação de CI, testes com
 - Verificação sugerida: SELECT id, estimated_deadline, planned_start_date, planned_end_date FROM conveyors WHERE (NULLIF(trim(estimated_deadline),'') IS NOT NULL AND planned_start_date IS NULL AND planned_end_date IS NULL) OR planned_start_date > planned_end_date;
 - Verificação de equivalência: SELECT count(*) FROM conveyors c CROSS JOIN LATERAL sgp_conveyor_planned_dates(c.estimated_deadline) p WHERE c.planned_start_date IS DISTINCT FROM p.start_date OR c.planned_end_date IS DISTINCT FROM p.end_date; esperado 0.
 - Nenhuma alteração em main/homol/develop/VPS. Sem força de atualização. SHA final verificável na branch/PR. Uso/tokens disponíveis: INDISPONÍVEL.
+
+## Complemento — limpeza visual e avaliação de filtros (14/12/2026)
+- Removidas as três frases explicativas sobre buckets/totais, a linha auxiliar de situação e o botão desabilitado Mais filtros (em breve), no Painel Operacional de Esteiras. Preservados os avisos de intervalo inválido, chips e demais controles.
+- Avaliação: a lista filtrada já está disponível em `filtered` antes da paginação. A troca de `computeBacklogKpis(allRows)` por `computeBacklogKpis(filtered)`, com dependência correspondente, torna os cards sensíveis aos filtros ativos sem novas consultas ao backend. Complexidade baixa; validar clique em card, restauração de situação Todas, ausência de resultados, canceladas (não há card próprio), paginação e combinação de filtros.
+- Alteração da semântica dos cards não implementada nesta revisão: solicitada avaliação de complexidade. Período padrão e inclusão de esteiras anteriores abertas permanecem pendentes de implementação. Não alterar migration, API, banco, develop/homol/main/VPS.
+- Testes/build da limpeza visual não executados localmente nesta sessão; dependem do CI e validação local.
