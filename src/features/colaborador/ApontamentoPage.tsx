@@ -31,6 +31,7 @@ import {
 import { labelRoleInStep } from './minhasAtividadesLabels'
 import { transversalUxCopy } from '../../lib/transversalUxCopy'
 import { WorkDateField } from '../../components/ui/WorkDateField'
+import { ActivityProgressField, parseActivityProgress } from '../../components/operational/ActivityProgressField'
 import {
   buildEntryAtForWorkDate,
   operationalTodayIso,
@@ -69,6 +70,7 @@ export function ApontamentoPage() {
 
   const [minutosStr, setMinutosStr] = useState('30')
   const [quantidadeStr, setQuantidadeStr] = useState('1')
+  const [progress, setProgress] = useState('')
   const [observacao, setObservacao] = useState('')
   const [workDate, setWorkDate] = useState(() => operationalTodayIso())
   const [toast, setToast] = useState<ToastState>(null)
@@ -97,6 +99,7 @@ export function ApontamentoPage() {
         return
       }
       setActivity(found)
+      setProgress('')
     } catch (e) {
       setActivity(null)
       const n = reportClientError(e, {
@@ -125,6 +128,7 @@ export function ApontamentoPage() {
   const quantidade = Number.parseInt(quantidadeStr, 10)
   const quantidadeValida = Number.isInteger(quantidade) && quantidade >= 0
   const workDateError = validateWorkDate(workDate)
+  const sessionCompletionPct = parseActivityProgress(progress)
 
   const deadlineLine = useMemo(() => {
     if (!activity?.estimatedDeadline?.trim()) return null
@@ -152,6 +156,7 @@ export function ApontamentoPage() {
       submitting ||
       !minutosValidos ||
       !quantidadeValida ||
+      sessionCompletionPct === null ||
       workDateError
     ) {
       return
@@ -167,6 +172,7 @@ export function ApontamentoPage() {
       await postConveyorStepTimeEntry(conveyorId, stepNodeId, {
         minutes: minutos,
         executedQuantity: quantidade,
+        sessionCompletionPct,
         notes: observacao.trim() || null,
         entryMode: 'manual',
         entryAt: buildEntryAtForWorkDate(workDate),
@@ -407,7 +413,7 @@ export function ApontamentoPage() {
           id="apont-data"
           className="max-w-md"
           value={workDate}
-          onChange={setWorkDate}
+          onChange={(date) => { setWorkDate(date); setProgress('') }}
           disabled={submitting}
         />
 
@@ -456,6 +462,9 @@ export function ApontamentoPage() {
           </p>
         </div>
 
+        <ActivityProgressField id="apont-progress" value={progress} onChange={setProgress}
+          lastPct={activity?.lastSessionCompletionPct} disabled={submitting} />
+
         <div>
           <label
             htmlFor="apont-obs"
@@ -477,7 +486,7 @@ export function ApontamentoPage() {
         <div className="flex flex-wrap gap-3">
           <button
             type="button"
-            disabled={submitting || !minutosValidos || !quantidadeValida || workDateError !== null}
+            disabled={submitting || !minutosValidos || !quantidadeValida || sessionCompletionPct === null || workDateError !== null}
             onClick={() => void handleRegistrar()}
             className="sgp-cta-primary !px-8 !py-3 text-sm disabled:opacity-45"
           >

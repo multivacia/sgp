@@ -18,6 +18,7 @@ export type MyActivityRawRow = {
   planned_minutes: string | null
   planned_quantity: string
   realized_minutes: string | null
+  last_session_completion_pct?: number | null
   opt_order_index: string
   area_order_index: string
   step_order_index: string
@@ -51,6 +52,15 @@ export async function listActivitiesRawForCollaborator(
           AND cte.conveyor_node_id = step.id
           AND cte.collaborator_id = cna.collaborator_id
       ) AS realized_minutes,
+      (
+        SELECT cte.session_completion_pct
+        FROM conveyor_time_entries cte
+        WHERE cte.deleted_at IS NULL
+          AND cte.conveyor_node_id = step.id
+          AND cte.session_completion_pct IS NOT NULL
+        ORDER BY cte.entry_at DESC, cte.created_at DESC, cte.id DESC
+        LIMIT 1
+      ) AS last_session_completion_pct,
       opt.order_index::text AS opt_order_index,
       area.order_index::text AS area_order_index,
       step.order_index::text AS step_order_index
@@ -100,6 +110,7 @@ export type TimeEntryCandidateRawRow = {
   planned_minutes: string | null
   planned_quantity: string
   realized_minutes: string | null
+  last_session_completion_pct?: number | null
   opt_order_index: string
   area_order_index: string
   step_order_index: string
@@ -454,6 +465,15 @@ export async function listTimeEntryCandidatesPage(
           AND cte.conveyor_node_id = step.id
           AND cte.collaborator_id = $1::uuid
       ) AS realized_minutes,
+      (
+        SELECT cte.session_completion_pct
+        FROM conveyor_time_entries cte
+        WHERE cte.deleted_at IS NULL
+          AND cte.conveyor_node_id = step.id
+          AND cte.session_completion_pct IS NOT NULL
+        ORDER BY cte.entry_at DESC, cte.created_at DESC, cte.id DESC
+        LIMIT 1
+      ) AS last_session_completion_pct,
       d.k_opt::text AS opt_order_index,
       d.k_area::text AS area_order_index,
       d.k_step::text AS step_order_index,

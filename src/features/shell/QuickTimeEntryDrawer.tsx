@@ -56,6 +56,7 @@ import { JustificationSelect } from '../../components/operational/JustificationS
 import { resolvePreferredJustificationCategory } from '../../domain/operational/timeEntryJustificationField'
 import { QuickTimeEntryCandidateActions } from './QuickTimeEntryCandidateActions'
 import { WorkDateField } from '../../components/ui/WorkDateField'
+import { ActivityProgressField, parseActivityProgress } from '../../components/operational/ActivityProgressField'
 import { notifyOperationalDataChanged } from '../../lib/operational/operationalDataEvents'
 import {
   formatIsoDateBr,
@@ -118,6 +119,7 @@ export function QuickTimeEntryDrawer({
   const [minutesStr, setMinutesStr] = useState('0')
   const [workDate, setWorkDate] = useState(() => operationalTodayIso())
   const [executedQuantityStr, setExecutedQuantityStr] = useState('1')
+  const [progress, setProgress] = useState('')
   const [description, setDescription] = useState('')
   const [operationalJustification, setOperationalJustification] =
     useState<JustificationFieldValue>(emptyJustificationValue())
@@ -167,6 +169,7 @@ export function QuickTimeEntryDrawer({
       setSubmitError(null)
       setToast(null)
       setMinutesStr('0')
+      setProgress('')
       setWorkDate(operationalTodayIso())
       setDescription('')
       setOperationalJustification(emptyJustificationValue())
@@ -339,7 +342,9 @@ export function QuickTimeEntryDrawer({
         requiresComplement: justificationRequiresComplement,
       })
     : null
+  const sessionCompletionPct = parseActivityProgress(progress)
   const canSubmitForm =
+    sessionCompletionPct !== null &&
     minutesValid &&
     executedQuantityValid &&
     !justificationValidationError &&
@@ -351,6 +356,7 @@ export function QuickTimeEntryDrawer({
 
   const startForm = useCallback((c: TimeEntryCandidateItem) => {
     setSelected(c)
+    setProgress('')
     setPhase('form')
     setSubmitError(null)
     setWorkDate(operationalTodayIso())
@@ -374,7 +380,7 @@ export function QuickTimeEntryDrawer({
   }
 
   async function save(markAsDone = false) {
-    if (!selected || !user || submitting || !minutesValid || !executedQuantityValid) return
+    if (!selected || !user || submitting || !minutesValid || !executedQuantityValid || sessionCompletionPct === null) return
     if (!user.collaboratorId) {
       pushToast(transversalUxCopy.collaboratorLinkMissingToast, 'error')
       return
@@ -406,6 +412,7 @@ export function QuickTimeEntryDrawer({
           candidate: selected,
           minutes,
           executedQuantity,
+          sessionCompletionPct,
           description,
           operationalJustification,
           markAsDone,
@@ -933,6 +940,7 @@ export function QuickTimeEntryDrawer({
                       value={workDate}
                       onChange={(v) => {
                         setWorkDate(v)
+                        setProgress('')
                         setSubmitError(null)
                       }}
                       disabled={submitting}
@@ -966,6 +974,9 @@ export function QuickTimeEntryDrawer({
                         Unidades concluídas neste apontamento (0 se não concluiu unidade).
                       </span>
                     </label>
+
+                    <ActivityProgressField id="qte-progress" value={progress} onChange={setProgress}
+                      lastPct={selected.lastSessionCompletionPct} disabled={submitting} />
 
                     {formNeedsJustification ? (
                       <div className="mt-4 rounded-xl border border-amber-500/25 bg-amber-500/[0.07] px-3 py-2.5 text-xs text-amber-50/95">

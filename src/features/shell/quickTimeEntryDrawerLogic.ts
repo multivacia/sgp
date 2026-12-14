@@ -60,6 +60,7 @@ export type BuildTimeEntryPayloadInput = {
   candidate: TimeEntryCandidateItem
   minutes: number
   executedQuantity: number
+  sessionCompletionPct?: number
   description: string
   operationalJustification: JustificationFieldValue
   markAsDone: boolean
@@ -109,6 +110,7 @@ export function buildTimeEntryPayload(
   const payload: PostConveyorStepTimeEntryBody = {
     minutes: input.minutes,
     executedQuantity: input.executedQuantity,
+    ...(input.sessionCompletionPct != null ? { sessionCompletionPct: input.sessionCompletionPct } : {}),
     description: input.description.trim() || null,
     entryMode: 'manual',
     entryAt: buildEntryAtForWorkDate(input.workDate, input.now),

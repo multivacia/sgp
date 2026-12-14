@@ -30,6 +30,7 @@ export type TimeEntryCandidateItemApi = {
   plannedQuantity?: number
   plannedTotalMinutes?: number
   realizedMinutes: number
+  lastSessionCompletionPct?: number | null
   pendingMinutes: number
   isAssignedToMe: boolean
   /** S2: exceção sem alocação. */
@@ -78,4 +79,5 @@ export type MyActivityItemApi = {
   plannedTotalMinutes?: number
   /** Soma real em `conveyor_time_entries` para este STEP + colaborador; `null` se ainda não houver apontamentos. */
   realizedMinutes: number | null
+  lastSessionCompletionPct?: number | null
 }

@@ -174,11 +174,13 @@ describe('QuickTimeEntryDrawer — "Carregar mais"', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Apontar' }))
 
     fireEvent.change(screen.getByLabelText(/Tempo \(minutos\)/), { target: { value: '15' } })
+    fireEvent.change(screen.getByLabelText('Evolução acumulada da atividade (%)'), { target: { value: '0' } })
     mocks.listTimeEntryCandidates.mockClear()
     fireEvent.click(screen.getByRole('button', { name: 'Salvar apontamento' }))
 
     await waitFor(() => expect(mocks.postConveyorStepTimeEntry).toHaveBeenCalledTimes(1))
     expect(mocks.postConveyorStepTimeEntry.mock.calls[0][1]).toBe('step-70')
+    expect(mocks.postConveyorStepTimeEntry.mock.calls[0][2]).toMatchObject({ sessionCompletionPct: 0 })
     await waitFor(() => expect(mocks.listTimeEntryCandidates).toHaveBeenCalledTimes(1))
     expect(mocks.listTimeEntryCandidates.mock.calls[0][0]).toMatchObject({
       q: '7467',
