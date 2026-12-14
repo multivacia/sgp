@@ -61,6 +61,9 @@ const EMPTY_AGGREGATE_TIME_EFFICIENCY: AggregateTimeEfficiency = {
 export function ConveyorProgressPage() {
   const { pathname, search } = useLocation()
   const [view, setView] = useState<'progress' | 'pending'>(() => new URLSearchParams(search).get('visao') === 'pendencias' ? 'pending' : 'progress')
+  useEffect(() => {
+    setView(new URLSearchParams(search).get('visao') === 'pendencias' ? 'pending' : 'progress')
+  }, [search])
   const { presentBlocking } = useSgpErrorSurface()
 
   const [filters, setFilters] = useState<ConveyorProgressFiltersState>(
@@ -166,6 +169,7 @@ export function ConveyorProgressPage() {
         route: pathname,
       })
       if (isBlockingSeverity(n.severity)) {
+        setLoadError(LOAD_BLOCKING_MESSAGE)
         presentBlocking({
           ...n,
           modalTitle: LOAD_BLOCKING_TITLE,

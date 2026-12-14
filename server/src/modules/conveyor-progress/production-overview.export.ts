@@ -1,4 +1,3 @@
-import type ExcelJS from 'exceljs'
 import { buildProductionPendingWorkbook } from '../production-pending/production-pending.export.js'
 import { conveyorOperationalStatusLabel, isConveyorOperationalStatusDb } from '../conveyors/conveyorOperationalStatus.js'
 import { operationalDateOf } from '../../shared/operationalWorkDate.js'

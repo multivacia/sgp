@@ -109,12 +109,13 @@ export function ConveyorProgressFilters({
           ) : null}
         </FilterField>
 
-        <FilterField label="Esteira" className="min-w-[9rem] flex-1">
+        <FilterField label="OS / Esteira" className="min-w-[9rem] flex-1">
           <input
             type="search"
             className="conveyor-progress-filter-input w-full"
             value={filters.search}
             onChange={(e) => patch({ search: e.target.value })}
+            maxLength={200}
             placeholder="Buscar…"
           />
         </FilterField>

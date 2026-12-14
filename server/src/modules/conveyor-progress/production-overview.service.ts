@@ -33,7 +33,7 @@ export function overviewScopeFilters(q: ProductionOverviewQuery) {
 export async function serviceProductionOverview(pool: pg.Pool, q: ProductionOverviewQuery) {
   const generatedAt = new Date().toISOString()
   const scope = await listConveyorsForProgress(pool, overviewScopeFilters(q))
-  // O período e o autor dos apontamentos afetam somente as métricas de evolução.
+  // O período dos apontamentos afeta somente a evolução; o colaborador filtra autor na evolução e alocação nas pendências.
   // A consulta de pendências usa os mesmos IDs de OS, mas todas as horas acumuladas.
   const [progress, pending, active] = await Promise.all([
     serviceConveyorProgress(pool, {
