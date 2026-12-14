@@ -251,6 +251,8 @@ export function buildProgressTree(
       conveyorCode: conveyor.code,
       conveyorName: conveyor.name,
       operationalStatus: conveyor.operational_status,
+      plannedStartDate: conveyor.planned_start_date ?? null,
+      plannedEndDate: conveyor.planned_end_date ?? null,
       ...metricsFromTotals(planned, realized),
       timeEfficiency: consolidateWeightedTimeEfficiency(
         activities.map(buildActivityEfficiencyInput),

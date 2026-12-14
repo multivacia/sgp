@@ -5,6 +5,8 @@ export type ConveyorProgressConveyorRow = {
   code: string | null
   name: string
   operational_status: string
+  planned_start_date?: string | null
+  planned_end_date?: string | null
 }
 
 export type ConveyorProgressStepRow = {
@@ -89,7 +91,9 @@ export async function listConveyorsForProgress(
       c.id::text AS id,
       c.code,
       c.name,
-      c.operational_status::text AS operational_status
+      c.operational_status::text AS operational_status,
+      to_char(c.planned_start_date, 'YYYY-MM-DD') AS planned_start_date,
+      to_char(c.planned_end_date, 'YYYY-MM-DD') AS planned_end_date
     FROM conveyors c
     WHERE ${where.join(' AND ')}
     ORDER BY c.created_at DESC

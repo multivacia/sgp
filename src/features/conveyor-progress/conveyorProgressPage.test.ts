@@ -154,7 +154,7 @@ describe('ConveyorProgressTable render', () => {
     const { ConveyorProgressTable } = await import('./ConveyorProgressTable')
     const html = renderToStaticMarkup(
       createElement(ConveyorProgressTable, {
-        items: [sampleItem('c1', 'Esteira Teste')],
+        items: [sampleItem('c1', 'Esteira Teste', { plannedStartDate: '2026-12-07', plannedEndDate: '2026-12-15' })],
         selectedIds: new Set<string>(),
         onToggleSelect: () => {},
         onSelectAll: () => {},
@@ -163,6 +163,10 @@ describe('ConveyorProgressTable render', () => {
     )
     expect(html).toContain('Item')
     expect(html).toContain('Status')
+    expect(html).toContain('Início previsto')
+    expect(html).toContain('Fim previsto')
+    expect(html).toContain('07/12/2026')
+    expect(html).toContain('15/12/2026')
     expect(html).toContain('Previsto')
     expect(html).toContain('Realizado')
     expect(html).toContain('Falta')

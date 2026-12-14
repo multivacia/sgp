@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { formatIsoDateBr } from '../../domain/operational/workDate'
 import type {
   ActivityProgressItem,
   ActivityTimeEfficiency,
@@ -71,11 +72,13 @@ export function ConveyorProgressTable({
   return (
     <div className="conveyor-progress-table-shell overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
       <div className="overflow-x-auto">
-        <table className="min-w-[960px] w-full border-collapse text-left text-sm text-slate-700">
+        <table className="min-w-[1200px] w-full border-collapse text-left text-sm text-slate-700">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500">
               <th className="px-4 py-3">Item</th>
               <th className="px-3 py-3">Status</th>
+              <th className="whitespace-nowrap px-3 py-3">Início previsto</th>
+              <th className="whitespace-nowrap px-3 py-3">Fim previsto</th>
               <th className="px-3 py-3">Previsto</th>
               <th className="px-3 py-3">Realizado</th>
               <th className="px-3 py-3">Falta</th>
@@ -197,6 +200,8 @@ function ConveyorRows({
         name={item.conveyorName}
         code={item.conveyorCode}
         statusLabel={statusLabel}
+        plannedStartDate={item.plannedStartDate}
+        plannedEndDate={item.plannedEndDate}
         metrics={item}
         timeEfficiency={item.timeEfficiency}
         expanded={open}
@@ -381,6 +386,8 @@ function MetricsRow({
   code,
   subtitle,
   statusLabel,
+  plannedStartDate,
+  plannedEndDate,
   metrics,
   timeEfficiency,
   expanded,
@@ -396,6 +403,8 @@ function MetricsRow({
   code?: string | null
   subtitle?: string
   statusLabel?: string | null
+  plannedStartDate?: string | null
+  plannedEndDate?: string | null
   metrics: MetricsLike
   timeEfficiency: ActivityTimeEfficiency | AggregateTimeEfficiency
   expanded: boolean
@@ -438,6 +447,12 @@ function MetricsRow({
         ) : (
           <span className="text-slate-400">—</span>
         )}
+      </td>
+      <td className="whitespace-nowrap px-3 py-3 tabular-nums text-slate-600">
+        {level === 0 ? (plannedStartDate ? formatIsoDateBr(plannedStartDate) : '—') : null}
+      </td>
+      <td className="whitespace-nowrap px-3 py-3 tabular-nums text-slate-600">
+        {level === 0 ? (plannedEndDate ? formatIsoDateBr(plannedEndDate) : '—') : null}
       </td>
       <td className="px-3 py-3">
         <PlannedCell minutes={metrics.plannedMinutes} />
