@@ -16,6 +16,7 @@ type Props = {
   onPlannedStartFromChange: (v: string) => void
   plannedEndTo: string
   onPlannedEndToChange: (v: string) => void
+  onResetPlannedPeriod: () => void
   pageSize: number
   onPageSizeChange: (size: number) => void
 }
@@ -34,6 +35,7 @@ export function BacklogFilters({
   onPlannedStartFromChange,
   plannedEndTo,
   onPlannedEndToChange,
+  onResetPlannedPeriod,
   pageSize,
   onPageSizeChange,
 }: Props) {
@@ -165,6 +167,14 @@ export function BacklogFilters({
             className="sgp-input-app w-full rounded-lg px-3 py-2 text-sm"
           />
         </div>
+
+        <button
+          type="button"
+          onClick={onResetPlannedPeriod}
+          className="sgp-cta-secondary whitespace-nowrap !px-3 !py-2 text-sm"
+        >
+          Mês atual
+        </button>
 
         <label className="flex min-w-[9rem] flex-col gap-1 text-xs">
           <span className="font-semibold uppercase tracking-wider text-slate-500">

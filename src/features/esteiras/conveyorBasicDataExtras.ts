@@ -81,11 +81,18 @@ export function matchesWizardPlannedDateFilters(
 ): boolean {
   if (!startFrom && !endTo) return true
   if (startFrom && endTo && startFrom > endTo) return false
+  const { start, end } = resolveWizardPlannedDates(prazoEstimado)
+  return matchesPlannedDateFilters(start, end, startFrom, endTo)
+}
+
+/** Compatibilidade apenas para mocks/API antiga sem colunas estruturadas. */
+export function resolveWizardPlannedDates(prazoEstimado: string | null | undefined) {
   const prazo = prazoEstimado?.trim() ?? ''
   const { inicio, fim } = parseWizardPrazoRawParts(prazo)
-  const start = plannedCivilDate(inicio)
-  const end = plannedCivilDate(inicio || fim ? fim : prazo)
-  return matchesPlannedDateFilters(start, end, startFrom, endTo)
+  return {
+    start: plannedCivilDate(inicio),
+    end: plannedCivilDate(inicio || fim ? fim : prazo),
+  }
 }
 
 /** Comparação direta das datas DATE devolvidas pela API; não interpreta texto. */

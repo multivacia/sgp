@@ -12,7 +12,8 @@
  * - `q` — texto para `GET /api/v1/conveyors?q=` (nome, código, cliente).
  * - `priority` — `alta` | `media` | `baixa`.
  * - `responsible` — texto (ILIKE no servidor no campo responsável da esteira).
- * - `plannedStartFrom` / `plannedEndTo` — limites inclusivos das datas previstas da esteira (filtros de tabela).
+ * - `plannedStartFrom` / `plannedEndTo` — limites inclusivos das datas previstas da esteira.
+ * - `plannedPeriod=month|custom` — mês corrente automático ou recorte manual (inclusive vazio).
  * - `page` / `pageSize` — paginação **apenas no cliente** (lista filtrada); não são enviados à API.
  * - `aba` — aba do painel: ausente/`operacional` = Operacional (padrão), `historico` = Histórico,
  *   `todas` = lista combinada (Operacional + Histórico), usada pelos links do dashboard para
@@ -29,7 +30,7 @@ import {
   COLABS_DEFAULT_PAGE_SIZE,
   COLABS_PAGE_SIZE_OPTIONS,
 } from '../admin/collaboratorsListUrlState'
-import { isValidIsoDate, operationalDateOf } from '../../domain/operational/workDate'
+import { isValidIsoDate, operationalDateOf, shiftIsoDate } from '../../domain/operational/workDate'
 
 const MAX_DAYS = 365
 
@@ -111,6 +112,68 @@ export function parseBacklogResponsible(sp: URLSearchParams): string {
 export function parseBacklogPlannedDate(sp: URLSearchParams, key: 'plannedStartFrom' | 'plannedEndTo'): string {
   const value = sp.get(key)?.trim() ?? ''
   return isValidIsoDate(value) ? value : ''
+}
+
+export type BacklogPlannedPeriod = {
+  mode: 'month' | 'custom'
+  startDate: string
+  endDate: string
+}
+
+/** Mês civil de São Paulo; links legados do Dashboard mantêm o universo original. */
+export function resolveBacklogPlannedPeriod(
+  sp: URLSearchParams, now: Date = new Date(),
+): BacklogPlannedPeriod {
+  const mode = sp.get('plannedPeriod')
+  const explicit = sp.has('plannedStartFrom') || sp.has('plannedEndTo')
+  const legacyDashboardScope = Boolean(parseBacklogSituationFilter(sp)) || parseBacklogTab(sp) === 'todas'
+  if (mode !== 'month' && (mode === 'custom' || explicit || legacyDashboardScope)) {
+    return {
+      mode: 'custom',
+      startDate: parseBacklogPlannedDate(sp, 'plannedStartFrom'),
+      endDate: parseBacklogPlannedDate(sp, 'plannedEndTo'),
+    }
+  }
+  const startDate = operationalDateOf(now).slice(0, 7) + '-01'
+  const [year, month] = startDate.split('-').map(Number)
+  const nextMonth = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10)
+  return { mode: 'month', startDate, endDate: shiftIsoDate(nextMonth, -1) }
+}
+
+export function withBacklogPlannedDate(
+  input: URLSearchParams, key: 'plannedStartFrom' | 'plannedEndTo',
+  value: string, now: Date = new Date(),
+): URLSearchParams {
+  const current = resolveBacklogPlannedPeriod(input, now)
+  const next = new URLSearchParams(input)
+  next.set('plannedPeriod', 'custom')
+  next.delete('page')
+  const dates = {
+    plannedStartFrom: current.startDate,
+    plannedEndTo: current.endDate,
+    [key]: value,
+  }
+  for (const k of ['plannedStartFrom', 'plannedEndTo'] as const) {
+    if (isValidIsoDate(dates[k])) next.set(k, dates[k])
+    else next.delete(k)
+  }
+  return next
+}
+
+export function withBacklogCurrentMonth(input: URLSearchParams): URLSearchParams {
+  const next = new URLSearchParams(input)
+  next.set('plannedPeriod', 'month')
+  next.delete('plannedStartFrom')
+  next.delete('plannedEndTo')
+  next.delete('page')
+  return next
+}
+
+/** A volta ao painel aceita somente query params; nunca um destino externo. */
+export function backlogReturnPath(detailParams: URLSearchParams): string {
+  const query = detailParams.get('backlogQuery')
+  const encoded = query ? new URLSearchParams(query).toString() : ''
+  return encoded ? '/app/backlog?' + encoded : '/app/backlog'
 }
 
 /** Paginação só no cliente — mesmos defaults/opções que Colaboradores. */
@@ -313,6 +376,22 @@ export function normalizeBacklogSearchParams(
     changed = true
   }
 
+  if (next.has('plannedPeriod') && !['month', 'custom'].includes(next.get('plannedPeriod') ?? '')) {
+    next.delete('plannedPeriod')
+    changed = true
+  }
+  if (next.get('plannedPeriod') === 'month') {
+    for (const key of ['plannedStartFrom', 'plannedEndTo'] as const) {
+      if (next.has(key)) { next.delete(key); changed = true }
+    }
+  } else if (next.has('plannedStartFrom') || next.has('plannedEndTo')) {
+    // Preserva a intenção manual mesmo se os valores recebidos forem inválidos.
+    if (next.get('plannedPeriod') !== 'custom' &&
+        ['plannedStartFrom', 'plannedEndTo'].every(k => !isValidIsoDate(next.get(k)?.trim() ?? ''))) {
+      next.set('plannedPeriod', 'custom')
+      changed = true
+    }
+  }
   for (const key of ['plannedStartFrom', 'plannedEndTo'] as const) {
     if (next.has(key) && !parseBacklogPlannedDate(next, key)) {
       next.delete(key)

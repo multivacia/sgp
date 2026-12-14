@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { ApiError } from '../../lib/api/apiErrors'
 import { useAuth } from '../../lib/use-auth'
 import type { BacklogRow } from '../../mocks/backlog'
@@ -134,6 +134,7 @@ export function BacklogTable({
   onArchiveError,
 }: Props) {
   const navigate = useNavigate()
+  const location = useLocation()
   const { can } = useAuth()
   const canEditEsteira = can('conveyors.create')
   const canEditStatus = can('conveyors.edit_status')
@@ -252,7 +253,8 @@ export function BacklogTable({
                   menuItems.push({
                     label: 'Consultar',
                     onClick: () => {
-                      navigate(`/app/esteiras/${row.esteiraId}`)
+                      const query = new URLSearchParams({ backlogQuery: location.search.slice(1) })
+                      navigate(`/app/esteiras/${row.esteiraId}?${query.toString()}`)
                     },
                   })
                   if (canEditEsteira) {

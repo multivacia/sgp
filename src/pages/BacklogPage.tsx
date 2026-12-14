@@ -13,7 +13,7 @@ import { BacklogFilters } from '../components/backlog/BacklogFilters'
 import { BacklogKpiCards } from '../components/backlog/BacklogKpiCards'
 import { BacklogTable } from '../components/backlog/BacklogTable'
 import { SgpContextActionsMenuProvider } from '../components/shell/SgpContextActionsMenu'
-import { matchesPlannedDateFilters, matchesWizardPlannedDateFilters } from '../features/esteiras/conveyorBasicDataExtras'
+import { matchesBacklogPlannedPeriod } from '../lib/backlog/backlogPlannedPeriod'
 import { formatIsoDateBr } from '../domain/operational/workDate'
 import { getDataMode } from '../lib/api/env'
 import {
@@ -31,7 +31,9 @@ import {
   parseBacklogDaysWindow,
   parseBacklogPage,
   parseBacklogPageSize,
-  parseBacklogPlannedDate,
+  resolveBacklogPlannedPeriod,
+  withBacklogPlannedDate,
+  withBacklogCurrentMonth,
   parseBacklogPriority,
   parseBacklogQ,
   parseBacklogResponsible,
@@ -177,7 +179,9 @@ export function BacklogPage() {
 
   const handleTabChange = useCallback(
     (tab: BacklogTabValue) => {
-      setSearchParams(withBacklogTab(searchParams, tab), { replace: true })
+      const next = withBacklogTab(searchParams, tab)
+      next.set('plannedPeriod', resolveBacklogPlannedPeriod(searchParams).mode)
+      setSearchParams(next, { replace: true })
     },
     [searchParams, setSearchParams],
   )
@@ -204,19 +208,19 @@ export function BacklogPage() {
     [searchParams],
   )
 
-  const plannedStartFrom = parseBacklogPlannedDate(searchParams, 'plannedStartFrom')
-  const plannedEndTo = parseBacklogPlannedDate(searchParams, 'plannedEndTo')
+  const plannedPeriod = useMemo(() => resolveBacklogPlannedPeriod(searchParams), [searchParams])
+  const { startDate: plannedStartFrom, endDate: plannedEndTo } = plannedPeriod
 
   const handlePlannedDateChange = useCallback(
     (key: 'plannedStartFrom' | 'plannedEndTo', value: string) => {
-      const next = new URLSearchParams(searchParamsRef.current)
-      next.delete('page')
-      if (value) next.set(key, value)
-      else next.delete(key)
-      setSearchParams(next, { replace: true })
+      setSearchParams(withBacklogPlannedDate(searchParamsRef.current, key, value), { replace: true })
     },
     [setSearchParams],
   )
+
+  const resetPlannedPeriod = useCallback(() => {
+    setSearchParams(withBacklogCurrentMonth(searchParamsRef.current), { replace: true })
+  }, [setSearchParams])
 
   /** Normaliza combinações incoerentes na URL (precedência: `scope=ativas` > `situacao`; `days` só com concluídas). */
   useEffect(() => {
@@ -234,8 +238,9 @@ export function BacklogPage() {
       next.delete('completedWithinDays')
       next.delete('completedFrom')
       next.delete('completedTo')
+      next.set('plannedPeriod', resolveBacklogPlannedPeriod(searchParams).mode)
       if (!v) {
-        setSearchParams(next, { replace: true })
+        setSearchParams(preserveBacklogTab(searchParams, next), { replace: true })
         return
       }
       if (v === 'ativas') {
@@ -281,12 +286,12 @@ export function BacklogPage() {
 
   const handleKpiBucketClick = useCallback(
     (bucket: OperationalBucket) => {
-      handleStatusFilterChange(bucket)
+      handleStatusFilterChange(statusFilter === bucket ? '' : bucket)
       window.requestAnimationFrame(() => {
         scrollToListSection()
       })
     },
-    [handleStatusFilterChange, scrollToListSection],
+    [handleStatusFilterChange, scrollToListSection, statusFilter],
   )
 
   const [routeToast, setRouteToast] = useState<string | null>(null)
@@ -442,10 +447,7 @@ export function BacklogPage() {
       if (responsibleFilter && row.responsible !== responsibleFilter) {
         return false
       }
-      const matchesDates = row.plannedStartDate !== undefined || row.plannedEndDate !== undefined
-        ? matchesPlannedDateFilters(row.plannedStartDate, row.plannedEndDate, plannedStartFrom, plannedEndTo)
-        : matchesWizardPlannedDateFilters(row.estimatedDeadline, plannedStartFrom, plannedEndTo)
-      if (!matchesDates) return false
+      if (!matchesBacklogPlannedPeriod(row, plannedPeriod, activeTab)) return false
       if (!applySituationAndWindow(row, statusFilter, daysWindow, completedPeriod)) {
         return false
       }
@@ -456,8 +458,8 @@ export function BacklogPage() {
     qDraft,
     priorityFilter,
     responsibleFilter,
-    plannedStartFrom,
-    plannedEndTo,
+    plannedPeriod,
+    activeTab,
     statusFilter,
     daysWindow,
     completedPeriod,
@@ -476,7 +478,7 @@ export function BacklogPage() {
     [argosFilter, baseFiltered],
   )
 
-  const kpis = useMemo(() => computeBacklogKpis(allRows), [allRows])
+  const kpis = useMemo(() => computeBacklogKpis(filtered), [filtered])
 
   const totalFiltered = filtered.length
   const maxPage = Math.max(1, Math.ceil(totalFiltered / pageSize) || 1)
@@ -659,6 +661,11 @@ export function BacklogPage() {
                 {backlogChipPrioridade(priorityFilter as BacklogPriorityParam)}
               </span>
             ) : null}
+            {plannedPeriod.mode === 'month' && activeTab === 'operacional' ? (
+              <span className="inline-flex items-center rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-semibold text-slate-300/95">
+                Mês atual + anteriores em aberto
+              </span>
+            ) : null}
             {plannedStartFrom ? (
               <span className="inline-flex items-center rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-semibold text-slate-300/95">
                 Início previsto a partir de {formatIsoDateBr(plannedStartFrom)}
@@ -718,6 +725,7 @@ export function BacklogPage() {
           onPlannedStartFromChange={(v) => handlePlannedDateChange('plannedStartFrom', v)}
           plannedEndTo={plannedEndTo}
           onPlannedEndToChange={(v) => handlePlannedDateChange('plannedEndTo', v)}
+          onResetPlannedPeriod={resetPlannedPeriod}
           pageSize={pageSize}
           onPageSizeChange={setBacklogPageSize}
         />
