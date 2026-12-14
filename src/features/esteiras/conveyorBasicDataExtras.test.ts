@@ -102,56 +102,36 @@ describe('conveyorBasicDataExtras', () => {
 
 describe('matchesWizardPlannedDateFilters', () => {
   const prazo = 'Início previsto: 2026-12-07T00:00:01 · Fim previsto: 2026-12-15T23:59:59'
-  it('inclui interseções e datas-limite, inclusive com um único limite', () => {
+  it('inclui limites de data e aplica os filtros independentemente', () => {
     expect(matchesWizardPlannedDateFilters(prazo, '2026-12-07', '2026-12-15')).toBe(true)
-    expect(matchesWizardPlannedDateFilters(prazo, '2026-12-08', '2026-12-14')).toBe(true)
-    expect(matchesWizardPlannedDateFilters(prazo, '2026-12-15', '')).toBe(true)
-    expect(matchesWizardPlannedDateFilters(prazo, '', '2026-12-07')).toBe(true)
-    expect(matchesWizardPlannedDateFilters(prazo, '2026-12-16', '')).toBe(false)
-    expect(matchesWizardPlannedDateFilters(prazo, '', '2026-12-06')).toBe(false)
+    expect(matchesWizardPlannedDateFilters(prazo, '2026-12-08', '')).toBe(false)
+    expect(matchesWizardPlannedDateFilters(prazo, '', '2026-12-14')).toBe(false)
+    expect(matchesWizardPlannedDateFilters(prazo, '2026-12-07', '')).toBe(true)
+    expect(matchesWizardPlannedDateFilters(prazo, '', '2026-12-15')).toBe(true)
     expect(matchesWizardPlannedDateFilters(prazo, '2026-12-16', '2026-12-15')).toBe(false)
   })
   it('não desloca datas civis por fuso e aceita prazo legado apenas como fim', () => {
-    expect(matchesWizardPlannedDateFilters('2026-12-15T00:00:00.000Z', '2026-12-15', '')).toBe(true)
-    expect(matchesWizardPlannedDateFilters('15/12/2026', '2026-12-16', '')).toBe(false)
-    expect(matchesWizardPlannedDateFilters('2026-12-15', '', '2026-12-31')).toBe(false)
-    expect(matchesWizardPlannedDateFilters('2026-12-15', '2026-12-01', '2026-12-31')).toBe(false)
+    expect(matchesWizardPlannedDateFilters('2026-12-15T00:00:00.000Z', '', '2026-12-14')).toBe(false)
+    expect(matchesWizardPlannedDateFilters('15/12/2026', '', '2026-12-15')).toBe(true)
+    expect(matchesWizardPlannedDateFilters('2026-12-15', '2026-12-01', '')).toBe(false)
   })
   it('não confunde início com fim, nem datas inválidas com datas reais', () => {
-    expect(matchesWizardPlannedDateFilters('Início previsto: 2026-12-07', '', '2026-12-15')).toBe(true)
-    expect(matchesWizardPlannedDateFilters('Início previsto: 2026-12-07', '2026-12-01', '')).toBe(false)
-    expect(matchesWizardPlannedDateFilters('Fim previsto: 2026-02-30', '2026-03-01', '')).toBe(false)
+    expect(matchesWizardPlannedDateFilters('Início previsto: 2026-12-07', '', '2026-12-15')).toBe(false)
+    expect(matchesWizardPlannedDateFilters('Fim previsto: 2026-02-30', '', '2026-03-05')).toBe(false)
     expect(matchesWizardPlannedDateFilters(null, '', '')).toBe(true)
     expect(matchesWizardPlannedDateFilters(null, '2026-12-01', '')).toBe(false)
     expect(matchesWizardPlannedDateFilters('15 dias', '', '2026-12-15')).toBe(false)
   })
 })
 
+
 describe('datas previstas estruturadas', () => {
-  it.each([
-    ['2026-12-01','2026-12-31',true],
-    ['2026-12-05','2026-12-20',true],
-    ['2026-11-25','2026-12-15',true],
-    ['2026-12-20','2027-01-10',true],
-    ['2026-11-25','2027-01-10',true],
-    ['2026-11-25','2026-12-01',true],
-    ['2026-12-31','2027-01-10',true],
-    ['2026-12-01','2026-12-01',true],
-    ['2026-12-31','2026-12-31',true],
-    ['2026-11-25','2026-11-30',false],
-    ['2027-01-01','2027-01-10',false],
-    ['2026-12-20','2026-12-05',false],
-  ] as const)('interseção de %s a %s com dezembro = %s', (start,end,expected) => {
-    expect(matchesPlannedDateFilters(start,end,'2026-12-01','2026-12-31')).toBe(expected)
-  })
-  it('trata limites isolados, ausência de datas e intervalo invertido', () => {
-    expect(matchesPlannedDateFilters(null,'2026-12-15','2026-12-07','')).toBe(true)
-    expect(matchesPlannedDateFilters('2026-12-07',null,'','2026-12-15')).toBe(true)
-    expect(matchesPlannedDateFilters(null,'2026-12-15','2026-12-01','2026-12-31')).toBe(false)
-    expect(matchesPlannedDateFilters('2026-12-07',null,'2026-12-01','2026-12-31')).toBe(false)
-    expect(matchesPlannedDateFilters(null,null,'','')).toBe(true)
-    expect(matchesPlannedDateFilters(null,null,'2026-12-01','2026-12-31')).toBe(false)
-    expect(matchesPlannedDateFilters('2026-12-07','2026-12-15','2026-12-16','2026-12-15')).toBe(false)
+  it('aplica limites inclusivos e mantém linhas sem data quando não há filtro', () => {
+    expect(matchesPlannedDateFilters('2026-12-07', '2026-12-15', '2026-12-07', '2026-12-15')).toBe(true)
+    expect(matchesPlannedDateFilters(null, '2026-12-15', '2026-12-07', '')).toBe(false)
+    expect(matchesPlannedDateFilters('2026-12-07', null, '', '2026-12-15')).toBe(false)
+    expect(matchesPlannedDateFilters(null, null, '', '')).toBe(true)
+    expect(matchesPlannedDateFilters('2026-12-07', '2026-12-15', '2026-12-16', '2026-12-15')).toBe(false)
   })
   it('prefere as colunas nativas e preserva o prazo legado inválido', () => {
     expect(parseWizardPrazoForDisplay('texto anterior', '2026-12-07', '2026-12-15')).toEqual({

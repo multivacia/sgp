@@ -12,7 +12,7 @@
  * - `q` — texto para `GET /api/v1/conveyors?q=` (nome, código, cliente).
  * - `priority` — `alta` | `media` | `baixa`.
  * - `responsible` — texto (ILIKE no servidor no campo responsável da esteira).
- * - `plannedStartFrom` / `plannedEndTo` — limites inclusivos do período consultado (interseção com datas previstas).
+ * - `plannedStartFrom` / `plannedEndTo` — limites inclusivos das datas previstas da esteira.
  * - `plannedPeriod=month|custom` — mês corrente automático ou recorte manual (inclusive vazio).
  * - `page` / `pageSize` — paginação **apenas no cliente** (lista filtrada); não são enviados à API.
  * - `aba` — aba do painel: ausente/`operacional` = Operacional (padrão), `historico` = Histórico,

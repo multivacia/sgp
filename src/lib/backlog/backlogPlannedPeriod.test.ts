@@ -17,17 +17,10 @@ describe('recorte do Painel Operacional', () => {
   it('inclui anteriores abertas, sem prazo e finalizadas no mês; exclui início futuro', () => {
     expect(rows.map(r => matchesBacklogPlannedPeriod(r, month, 'operacional'))).toEqual([true, true, true, true, false, true])
   })
-  it('preserva o recorte automático e usa interseção no período manual', () => {
+  it('não carrega carteira antiga na aba histórica e mantém datas manuais estritas', () => {
     expect(matchesBacklogPlannedPeriod(rows[2], month, 'historico')).toBe(false)
-    expect(rows.map(r => matchesBacklogPlannedPeriod(r, { ...month, mode: 'custom' }, 'operacional'))).toEqual([true, true, false, false, false, false])
+    expect(matchesBacklogPlannedPeriod(rows[1], { ...month, mode: 'custom' }, 'operacional')).toBe(false)
     expect(matchesBacklogPlannedPeriod(rows[4], { mode: 'custom', startDate: '', endDate: '' }, 'operacional')).toBe(true)
-  })
-  it('recalcula cards com as esteiras que atravessam o período manual', () => {
-    const manual = { ...month, mode: 'custom' as const }
-    const filtered = rows.filter(r => matchesBacklogPlannedPeriod(r, manual, 'operacional'))
-    const counts = computeOperationalPanelKpis(filtered, now)
-    expect(counts.emExecucao).toBe(2)
-    expect(Object.values(counts).reduce((sum, v) => sum + v, 0)).toBe(filtered.length)
   })
   it('calcula indicadores sobre todos os registros filtrados, não sobre a página', () => {
     const filtered = rows.filter(r => matchesBacklogPlannedPeriod(r, month, 'operacional'))
