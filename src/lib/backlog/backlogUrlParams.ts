@@ -12,6 +12,7 @@
  * - `q` — texto para `GET /api/v1/conveyors?q=` (nome, código, cliente).
  * - `priority` — `alta` | `media` | `baixa`.
  * - `responsible` — texto (ILIKE no servidor no campo responsável da esteira).
+ * - `plannedStartFrom` / `plannedEndTo` — limites inclusivos das datas previstas da esteira (filtros de tabela).
  * - `page` / `pageSize` — paginação **apenas no cliente** (lista filtrada); não são enviados à API.
  * - `aba` — aba do painel: ausente/`operacional` = Operacional (padrão), `historico` = Histórico,
  *   `todas` = lista combinada (Operacional + Histórico), usada pelos links do dashboard para
@@ -105,6 +106,11 @@ export function parseBacklogPriority(
 
 export function parseBacklogResponsible(sp: URLSearchParams): string {
   return sp.get('responsible')?.trim() ?? ''
+}
+
+export function parseBacklogPlannedDate(sp: URLSearchParams, key: 'plannedStartFrom' | 'plannedEndTo'): string {
+  const value = sp.get(key)?.trim() ?? ''
+  return isValidIsoDate(value) ? value : ''
 }
 
 /** Paginação só no cliente — mesmos defaults/opções que Colaboradores. */
@@ -305,6 +311,13 @@ export function normalizeBacklogSearchParams(
   if (next.has('responsible') && !respTrim) {
     next.delete('responsible')
     changed = true
+  }
+
+  for (const key of ['plannedStartFrom', 'plannedEndTo'] as const) {
+    if (next.has(key) && !parseBacklogPlannedDate(next, key)) {
+      next.delete(key)
+      changed = true
+    }
   }
 
   const psRaw = next.get('pageSize')
