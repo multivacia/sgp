@@ -298,6 +298,9 @@ export function NovaEsteiraCreateTotemShell(props: NovaEsteiraCreateTotemShellPr
 
       </header>
 
+      {activeStep === 'dados' && dateError ? (
+        <SgpInlineBanner variant="neutral" message={dateError} className="mt-4" />
+      ) : null}
       {submitError ? <SgpInlineBanner variant="error" message={submitError} className="mt-4" /> : null}
       {dupHint ? <SgpInlineBanner variant="neutral" message={dupHint} className="mt-3" /> : null}
       {estruturaHint ? <SgpInlineBanner variant="neutral" message={estruturaHint} className="mt-3" /> : null}
