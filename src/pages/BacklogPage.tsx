@@ -13,6 +13,8 @@ import { BacklogFilters } from '../components/backlog/BacklogFilters'
 import { BacklogKpiCards } from '../components/backlog/BacklogKpiCards'
 import { BacklogTable } from '../components/backlog/BacklogTable'
 import { SgpContextActionsMenuProvider } from '../components/shell/SgpContextActionsMenu'
+import { matchesWizardPlannedDateFilters } from '../features/esteiras/conveyorBasicDataExtras'
+import { formatIsoDateBr } from '../domain/operational/workDate'
 import { getDataMode } from '../lib/api/env'
 import {
   isBlockingSeverity,
@@ -29,6 +31,7 @@ import {
   parseBacklogDaysWindow,
   parseBacklogPage,
   parseBacklogPageSize,
+  parseBacklogPlannedDate,
   parseBacklogPriority,
   parseBacklogQ,
   parseBacklogResponsible,
@@ -202,6 +205,20 @@ export function BacklogPage() {
   const responsibleFilter = useMemo(
     () => parseBacklogResponsible(searchParams),
     [searchParams],
+  )
+
+  const plannedStartFrom = parseBacklogPlannedDate(searchParams, 'plannedStartFrom')
+  const plannedEndTo = parseBacklogPlannedDate(searchParams, 'plannedEndTo')
+
+  const handlePlannedDateChange = useCallback(
+    (key: 'plannedStartFrom' | 'plannedEndTo', value: string) => {
+      const next = new URLSearchParams(searchParamsRef.current)
+      next.delete('page')
+      if (value) next.set(key, value)
+      else next.delete(key)
+      setSearchParams(next, { replace: true })
+    },
+    [setSearchParams],
   )
 
   /** Normaliza combinações incoerentes na URL (precedência: `scope=ativas` > `situacao`; `days` só com concluídas). */
@@ -428,6 +445,7 @@ export function BacklogPage() {
       if (responsibleFilter && row.responsible !== responsibleFilter) {
         return false
       }
+      if (!matchesWizardPlannedDateFilters(row.estimatedDeadline, plannedStartFrom, plannedEndTo)) return false
       if (!applySituationAndWindow(row, statusFilter, daysWindow, completedPeriod)) {
         return false
       }
@@ -438,6 +456,8 @@ export function BacklogPage() {
     qDraft,
     priorityFilter,
     responsibleFilter,
+    plannedStartFrom,
+    plannedEndTo,
     statusFilter,
     daysWindow,
     completedPeriod,
@@ -501,6 +521,8 @@ export function BacklogPage() {
     Boolean(statusFilter) ||
     Boolean(priorityFilter) ||
     Boolean(responsibleFilter) ||
+    Boolean(plannedStartFrom) ||
+    Boolean(plannedEndTo) ||
     hasTemporalWindow ||
     Boolean(completedPeriodLabel)
 
@@ -642,6 +664,16 @@ export function BacklogPage() {
                 {backlogChipPrioridade(priorityFilter as BacklogPriorityParam)}
               </span>
             ) : null}
+            {plannedStartFrom ? (
+              <span className="inline-flex items-center rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-semibold text-slate-300/95">
+                Início previsto a partir de {formatIsoDateBr(plannedStartFrom)}
+              </span>
+            ) : null}
+            {plannedEndTo ? (
+              <span className="inline-flex items-center rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-semibold text-slate-300/95">
+                Fim previsto até {formatIsoDateBr(plannedEndTo)}
+              </span>
+            ) : null}
             {responsibleFilter ? (
               <span className="inline-flex items-center rounded-full border border-violet-500/20 bg-violet-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-violet-100/90">
                 {backlogChipResponsavel(responsibleFilter)}
@@ -687,6 +719,10 @@ export function BacklogPage() {
           responsibleFilter={responsibleFilter}
           onResponsibleChange={handleResponsibleChange}
           responsibleOptions={responsibleOptions}
+          plannedStartFrom={plannedStartFrom}
+          onPlannedStartFromChange={(v) => handlePlannedDateChange('plannedStartFrom', v)}
+          plannedEndTo={plannedEndTo}
+          onPlannedEndToChange={(v) => handlePlannedDateChange('plannedEndTo', v)}
           pageSize={pageSize}
           onPageSizeChange={setBacklogPageSize}
         />
