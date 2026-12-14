@@ -169,6 +169,20 @@ export function withBacklogCurrentMonth(input: URLSearchParams): URLSearchParams
   return next
 }
 
+/** Limpa recortes da listagem, sem trocar a aba ou a preferência de paginação.
+ * O modo custom vazio desabilita o período mensal até o usuário escolher Mês atual.
+ */
+export function clearBacklogFilters(input: URLSearchParams): URLSearchParams {
+  const next = new URLSearchParams(input)
+  for (const key of [
+    'q', 'situacao', 'scope', 'priority', 'responsible',
+    'plannedStartFrom', 'plannedEndTo', 'days', 'completedWithinDays',
+    'completedFrom', 'completedTo', 'page',
+  ]) next.delete(key)
+  next.set('plannedPeriod', 'custom')
+  return preserveBacklogTab(input, next)
+}
+
 /** A volta ao painel aceita somente query params; nunca um destino externo. */
 export function backlogReturnPath(detailParams: URLSearchParams): string {
   const query = detailParams.get('backlogQuery')

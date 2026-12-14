@@ -4,15 +4,22 @@ import { completedAtWithinPeriod, type BacklogPlannedPeriod, type BacklogTabValu
 
 type PeriodRow = Pick<BacklogRow, 'status' | 'plannedStartDate' | 'plannedEndDate' | 'estimatedDeadline' | 'completedAt'>
 
+/** Fonte compartilhada da listagem e dos filtros; NULL nativo não recorre ao legado. */
+export function resolveBacklogRowPlannedDates(
+  row: Pick<BacklogRow, 'plannedStartDate' | 'plannedEndDate' | 'estimatedDeadline'>,
+): { start: string; end: string } {
+  return row.plannedStartDate !== undefined || row.plannedEndDate !== undefined
+    ? { start: row.plannedStartDate ?? '', end: row.plannedEndDate ?? '' }
+    : resolveWizardPlannedDates(row.estimatedDeadline)
+}
+
 /** O mês automático inclui a carteira anterior ainda aberta; recortes manuais são estritos. */
 export function matchesBacklogPlannedPeriod(
   row: PeriodRow, period: BacklogPlannedPeriod, tab: BacklogTabValue,
 ): boolean {
   const { startDate, endDate, mode } = period
   if (!startDate && !endDate) return true
-  const { start, end } = row.plannedStartDate !== undefined || row.plannedEndDate !== undefined
-    ? { start: row.plannedStartDate ?? '', end: row.plannedEndDate ?? '' }
-    : resolveWizardPlannedDates(row.estimatedDeadline)
+  const { start, end } = resolveBacklogRowPlannedDates(row)
   if (mode === 'custom') return matchesPlannedDateFilters(start, end, startDate, endDate)
 
   const operational = tab === 'operacional'

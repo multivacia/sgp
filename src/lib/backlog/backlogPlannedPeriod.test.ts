@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchesBacklogPlannedPeriod } from './backlogPlannedPeriod'
+import { matchesBacklogPlannedPeriod, resolveBacklogRowPlannedDates } from './backlogPlannedPeriod'
 import { computeOperationalPanelKpis } from './operationalBuckets'
 import type { BacklogPlannedPeriod } from './backlogUrlParams'
 
@@ -32,5 +32,21 @@ describe('recorte do Painel Operacional', () => {
     expect(selected.finalizadas).toBe(1)
     expect(selected.emExecucao).toBe(0)
     expect(selected.emAtraso).toBe(0)
+  })
+})
+
+
+describe('datas exibidas na listagem', () => {
+  it('utiliza datas civis nativas e preserva ausência de prazo', () => {
+    expect(resolveBacklogRowPlannedDates({
+      plannedStartDate: '2026-12-07', plannedEndDate: '2026-12-15', estimatedDeadline: '15 dias',
+    })).toEqual({ start: '2026-12-07', end: '2026-12-15' })
+    expect(resolveBacklogRowPlannedDates({
+      plannedStartDate: null, plannedEndDate: null, estimatedDeadline: '2026-12-15',
+    })).toEqual({ start: '', end: '' })
+  })
+  it('mantém compatibilidade com mocks sem colunas nativas', () => {
+    expect(resolveBacklogRowPlannedDates({ estimatedDeadline: 'Início previsto: 2026-12-07T00:00:01 · Fim previsto: 2026-12-15T23:59:59' }))
+      .toEqual({ start: '2026-12-07', end: '2026-12-15' })
   })
 })

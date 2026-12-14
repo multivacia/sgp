@@ -7,6 +7,7 @@ import {
   resolveBacklogPlannedPeriod,
   withBacklogPlannedDate,
   withBacklogCurrentMonth,
+  clearBacklogFilters,
   backlogReturnPath,
   listConveyorsQueryFromBacklogUrl,
   normalizeBacklogSearchParams,
@@ -287,5 +288,24 @@ describe('período padrão do Painel Operacional', () => {
   it('preserva filtros no retorno de Consultar', () => {
     expect(backlogReturnPath(new URLSearchParams({ backlogQuery: 'aba=historico&plannedPeriod=custom&priority=alta' }))).toBe('/app/backlog?aba=historico&plannedPeriod=custom&priority=alta')
     expect(backlogReturnPath(params(''))).toBe('/app/backlog')
+  })
+})
+
+
+describe('limpar filtros do Painel Operacional', () => {
+  it('limpa busca, situação, prioridade, responsável, datas e página, mantendo aba e tamanho', () => {
+    const original = params('aba=historico&q=OS&scope=ativas&priority=alta&responsible=Ana&plannedPeriod=month&plannedStartFrom=2026-12-01&plannedEndTo=2026-12-31&days=30&completedWithinDays=15&completedFrom=2026-12-01&completedTo=2026-12-15&page=3&pageSize=20')
+    const cleared = clearBacklogFilters(original)
+    expect(cleared.toString()).toBe('aba=historico&plannedPeriod=custom&pageSize=20')
+    expect(resolveBacklogPlannedPeriod(cleared)).toEqual({ mode: 'custom', startDate: '', endDate: '' })
+    expect(parseBacklogSituationFilter(cleared)).toBe('')
+    expect(parseBacklogTab(cleared)).toBe('historico')
+    expect(original.get('q')).toBe('OS')
+  })
+  it('preserva aba combinada inferida de link do dashboard', () => {
+    const cleared = clearBacklogFilters(params('situacao=finalizadas&days=30'))
+    expect(parseBacklogTab(cleared)).toBe('todas')
+    expect(cleared.has('days')).toBe(false)
+    expect(resolveBacklogPlannedPeriod(cleared).startDate).toBe('')
   })
 })

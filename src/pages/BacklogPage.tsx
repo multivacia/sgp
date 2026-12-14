@@ -34,6 +34,7 @@ import {
   resolveBacklogPlannedPeriod,
   withBacklogPlannedDate,
   withBacklogCurrentMonth,
+  clearBacklogFilters,
   parseBacklogPriority,
   parseBacklogQ,
   parseBacklogResponsible,
@@ -305,6 +306,12 @@ export function BacklogPage() {
     Map<string, Awaited<ReturnType<typeof getConveyorHealthSummary>>['data'][number]>
   >(new Map())
   const [argosFilter, setArgosFilter] = useState<ArgosHealthBacklogFilter>('all')
+
+  const handleClearFilters = useCallback(() => {
+    setQDraft('')
+    setArgosFilter('all')
+    setSearchParams(clearBacklogFilters(searchParamsRef.current), { replace: true })
+  }, [setSearchParams])
 
   /** Ignora respostas de cargas anteriores (troca rápida de aba). */
   const loadSeqRef = useRef(0)
@@ -726,6 +733,7 @@ export function BacklogPage() {
           plannedEndTo={plannedEndTo}
           onPlannedEndToChange={(v) => handlePlannedDateChange('plannedEndTo', v)}
           onResetPlannedPeriod={resetPlannedPeriod}
+          onClearFilters={handleClearFilters}
           pageSize={pageSize}
           onPageSizeChange={setBacklogPageSize}
         />
