@@ -675,12 +675,12 @@ export function BacklogPage() {
             ) : null}
             {plannedStartFrom ? (
               <span className="inline-flex items-center rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-semibold text-slate-300/95">
-                Início previsto a partir de {formatIsoDateBr(plannedStartFrom)}
+                Período a partir de {formatIsoDateBr(plannedStartFrom)}
               </span>
             ) : null}
             {plannedEndTo ? (
               <span className="inline-flex items-center rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-semibold text-slate-300/95">
-                Fim previsto até {formatIsoDateBr(plannedEndTo)}
+                Período até {formatIsoDateBr(plannedEndTo)}
               </span>
             ) : null}
             {responsibleFilter ? (

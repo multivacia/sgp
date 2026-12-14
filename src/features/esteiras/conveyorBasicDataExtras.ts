@@ -63,7 +63,7 @@ function plannedCivilDate(raw: string | null): string {
   return isValidIsoDate(date) ? date : ''
 }
 
-/** Filtra por início previsto >= início informado e fim previsto <= fim informado.
+/** Filtra por interseção inclusiva entre o prazo previsto e o período consultado.
  * Sem filtros, mantém todas as linhas. Prazo legado datado representa apenas o fim.
  */
 export function matchesWizardPlannedDateFilters(
@@ -87,16 +87,21 @@ export function resolveWizardPlannedDates(prazoEstimado: string | null | undefin
   }
 }
 
-/** Comparação direta das datas DATE devolvidas pela API; não interpreta texto. */
+/** Interseção inclusiva: início da esteira <= fim do filtro e fim da esteira >= início do filtro.
+ * Limite ausente deixa o lado correspondente aberto. Prazo legado incompleto só é
+ * elegível quando a data necessária à comparação está disponível.
+ */
 export function matchesPlannedDateFilters(
   start: string | null | undefined,
   end: string | null | undefined,
   startFrom: string,
   endTo: string,
 ): boolean {
+  if (!startFrom && !endTo) return true
   if (startFrom && endTo && startFrom > endTo) return false
-  return (!startFrom || (!!start && start >= startFrom)) &&
-    (!endTo || (!!end && end <= endTo))
+  if (start && end && start > end) return false
+  return (!startFrom || (!!end && isValidIsoDate(end) && end >= startFrom)) &&
+    (!endTo || (!!start && isValidIsoDate(start) && start <= endTo))
 }
 
 export function stripWizardPlanningFromObservacoes(observacoes: string): string {

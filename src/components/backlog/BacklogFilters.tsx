@@ -146,7 +146,7 @@ export function BacklogFilters({
 
         <div className="w-full min-w-[160px] md:w-auto">
           <label htmlFor="backlog-planned-start" className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-            Início previsto (a partir de)
+            Data inicial do período
           </label>
           <input
             id="backlog-planned-start"
@@ -159,7 +159,7 @@ export function BacklogFilters({
 
         <div className="w-full min-w-[160px] md:w-auto">
           <label htmlFor="backlog-planned-end" className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-            Fim previsto (até)
+            Data final do período
           </label>
           <input
             id="backlog-planned-end"
@@ -206,7 +206,7 @@ export function BacklogFilters({
       </div>
       {plannedStartFrom && plannedEndTo && plannedStartFrom > plannedEndTo ? (
         <p role="alert" className="mt-2 text-sm text-rose-300">
-          O início previsto do filtro não pode ser posterior ao fim previsto.
+          A data inicial do período não pode ser posterior à data final.
         </p>
       ) : null}
     </>

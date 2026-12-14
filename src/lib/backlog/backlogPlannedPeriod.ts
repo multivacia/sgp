@@ -13,7 +13,7 @@ export function resolveBacklogRowPlannedDates(
     : resolveWizardPlannedDates(row.estimatedDeadline)
 }
 
-/** O mês automático inclui a carteira anterior ainda aberta; recortes manuais são estritos. */
+/** O mês automático inclui a carteira anterior ainda aberta; recortes manuais usam interseção inclusiva. */
 export function matchesBacklogPlannedPeriod(
   row: PeriodRow, period: BacklogPlannedPeriod, tab: BacklogTabValue,
 ): boolean {
