@@ -34,3 +34,8 @@ Status: implementação candidata, sem promoção; validação de CI, testes com
 
 ## Correção — mensagem de prazo obrigatório na criação
 - A criação manual (NovaEsteiraCreateTotemShell) já bloqueava a gravação e incluía a mensagem no resumo de pendências, mas não exibia o aviso de datas no passo Dados básicos. Adicionado SgpInlineBanner neutral no mesmo padrão da alteração, derivado de validateWizardPlannedDates; desaparece quando as datas são válidas. Mantidos bloqueio e validação no backend. Sem alterações no banco. Build/testes de interface pendentes de validação.
+
+## Correção — validação de dados básicos e avisos duplicados
+- Criação manual, edição e criação documental usam uma validação ordenada: nome (trim), início obrigatório/válido, fim obrigatório/válido e início <= fim. Um único banner SgpInlineBanner error (vermelho), atualizado a cada mudança, prioriza a mensagem de dados básicos sobre erro de submissão. Não gravar o erro derivado em submitError; não repetir em resumo de pendências; desabilitar gravação inválida e manter guard no submit. A etapa de dados e contador refletem a validação.
+- Backend: schema de nome com trim e mensagem PT-BR, serviço rejeita nome vazio antes do prazo e validação de prazo retorna mensagens específicas na mesma ordem. Mantida a validação na alteração de dados/estrutura. Sem alteração global do tratamento de erros (códigos de suporte permanecem disponíveis para erros reais da API).
+- Testes unitários adicionados para prioridade e mensagens; build/suite e teste visual não executados nesta sessão. Banco/migrations e ambientes compartilhados intactos. NOT NULL/CHECK continuam para janeiro após regularização.

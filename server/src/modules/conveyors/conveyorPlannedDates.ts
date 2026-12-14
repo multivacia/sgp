@@ -11,10 +11,12 @@ function civilDate(value: string | null | undefined): string | null {
 }
 
 export function validateConveyorPlannedDates(start: string | null | undefined, end: string | null | undefined): string | null {
-  if (!start?.trim() || !end?.trim()) return 'Informe o início e o fim previstos da esteira.'
+  if (!start?.trim()) return 'Informe a data de início previsto da esteira.'
   const s = civilDate(start)
+  if (!s) return 'Informe uma data de início previsto válida.'
+  if (!end?.trim()) return 'Informe a data de fim previsto da esteira.'
   const e = civilDate(end)
-  if (!s || !e) return 'Informe datas previstas válidas.'
+  if (!e) return 'Informe uma data de fim previsto válida.'
   if (s > e) return 'O início previsto não pode ser posterior ao fim previsto.'
   return null
 }

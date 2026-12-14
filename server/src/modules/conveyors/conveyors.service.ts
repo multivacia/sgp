@@ -111,6 +111,10 @@ function requireUserReasonOutsideBacklog(
   return reason
 }
 
+function assertConveyorName(name: string | null | undefined): void {
+  if (!name?.trim()) throw new AppError('Informe o nome da esteira.', 422, ErrorCodes.VALIDATION_ERROR)
+}
+
 /** Valida antes de normalizar, para não truncar um valor inválido e aceitar outro. */
 function normalizePrazoEstimadoForPersistence(prazoEstimado: string | null | undefined): string {
   const { error, start, end } = parseConveyorPlannedDeadline(prazoEstimado)
@@ -712,11 +716,11 @@ export async function serviceCreateConveyor(
   pool: pg.Pool,
   body: PostConveyorBody,
 ): Promise<ConveyorCreatedApi> {
+  const dados = body.dados
+  assertConveyorName(dados.nome)
+  const validatedDeadline = normalizePrazoEstimadoForPersistence(dados.prazoEstimado)
   revalidateStructure(body)
   const totals = computeTotals(body)
-
-  const dados = body.dados
-  const validatedDeadline = normalizePrazoEstimadoForPersistence(dados.prazoEstimado)
   if (dados.colaboradorId) {
     const ok = await collaboratorExists(pool, dados.colaboradorId)
     if (!ok) {
@@ -913,6 +917,7 @@ export async function servicePatchConveyorDados(
 
   // reason nunca vai para colunas de conveyors — só evento operacional.
   const { reason: reasonFromBody, ...dadosFields } = body
+  assertConveyorName(dadosFields.nome ?? existing.name)
   if (dadosFields.prazoEstimado === undefined) assertPersistedConveyorPlannedDates(existing)
   else normalizePrazoEstimadoForPersistence(dadosFields.prazoEstimado)
 
@@ -1157,6 +1162,7 @@ export async function serviceApplyConveyorStructureDiff(
       return null
     }
 
+    assertConveyorName(existing.name)
     assertPersistedConveyorPlannedDates(existing)
     const activeNodes = await listActiveConveyorNodesByConveyorId(client, conveyorId)
     const computed = computeConveyorStructureDiff({

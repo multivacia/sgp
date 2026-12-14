@@ -1,6 +1,6 @@
 import { useCallback, useState, type DragEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { validateWizardPlannedDates, type WizardExtras } from '../../esteiras/conveyorBasicDataExtras'
+import { validateWizardBasicData, type WizardExtras } from '../../esteiras/conveyorBasicDataExtras'
 import type { ConveyorDraft } from '../../../domain/argos/draft-v1.types'
 import type { ArgosDocumentIngestResult } from '../../../domain/argos/ingest-response.types'
 import { PageCanvas } from '../../../components/ui/PageCanvas'
@@ -177,9 +177,9 @@ export function NovaEsteiraPorDocumentoPage() {
   const isBravoV11Import =
     Boolean(ingest && isDraftV11Result(ingest) && ingest.sourceDocument?.provider === 'BRAVO')
 
-  const dateError = validateWizardPlannedDates(plannedDates)
+  const basicDataError = editedDraft ? validateWizardBasicData((editedDraft.suggestedDados as SuggestedForm).title ?? '', plannedDates) : null
   const canSubmit =
-    !dateError &&
+    !basicDataError &&
     Boolean(editedDraft) &&
     !blockedOperationally &&
     !draftBlockedByForbiddenOperationalContent &&
@@ -188,7 +188,7 @@ export function NovaEsteiraPorDocumentoPage() {
 
   async function handleCriarEsteira() {
     if (!editedDraft) return
-    if (dateError) { setLocalError(dateError); return }
+    if (basicDataError) { setLocalError(null); return }
     const hasPendingRequiredReviewDecisions = !canCreateOfficialConveyor(
       ingest,
       reviewModel,
@@ -438,8 +438,8 @@ export function NovaEsteiraPorDocumentoPage() {
         />
       ) : null}
 
-      {localError ? (
-        <SgpInlineBanner variant="error" message={localError} className="mt-4 max-w-4xl" />
+      {basicDataError || localError ? (
+        <SgpInlineBanner variant="error" message={(basicDataError || localError)!} className="mt-4 max-w-4xl" />
       ) : null}
 
       <div className="mt-8 grid gap-10 lg:grid-cols-2">
@@ -592,7 +592,7 @@ export function NovaEsteiraPorDocumentoPage() {
             </p>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <Field
-                label="Nome da esteira"
+                label="Nome da esteira *"
                 value={(editedDraft.suggestedDados as SuggestedForm).title ?? ''}
                 onChange={(v) => patchSuggested({ title: v })}
               />
@@ -634,7 +634,6 @@ export function NovaEsteiraPorDocumentoPage() {
                   value={plannedDates.fimPrevisto}
                   onChange={(e) => setPlannedDates(p => ({ ...p, fimPrevisto: e.target.value }))} />
               </label>
-              {dateError && <p className="sm:col-span-2 text-xs text-amber-200">{dateError}</p>}
               <div className="sm:col-span-2">
                 <label className="mb-1 block text-xs font-semibold text-slate-400">
                   Observações

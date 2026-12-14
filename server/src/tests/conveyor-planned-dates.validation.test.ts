@@ -9,3 +9,14 @@ describe('prazo obrigatório de esteiras', () => {
     expect(validateConveyorPlannedDates(null, '2026-12-15')).not.toBeNull()
   })
 })
+
+
+describe('mensagens de prazo na ordem dos campos', () => {
+  it('prioriza início, depois fim e por último a ordem do intervalo', () => {
+    expect(validateConveyorPlannedDates(null,null)).toBe('Informe a data de início previsto da esteira.')
+    expect(validateConveyorPlannedDates('2026-02-30',null)).toBe('Informe uma data de início previsto válida.')
+    expect(validateConveyorPlannedDates('2026-12-14',null)).toBe('Informe a data de fim previsto da esteira.')
+    expect(validateConveyorPlannedDates('2026-12-14','2026-02-30')).toBe('Informe uma data de fim previsto válida.')
+    expect(validateConveyorPlannedDates('2026-12-14','2026-12-13')).toBe('O início previsto não pode ser posterior ao fim previsto.')
+  })
+})

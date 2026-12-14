@@ -5,6 +5,7 @@ import {
   extractWizardTempoTotalPrevistoMin,
   parseWizardExtrasFromPersisted,
   validateWizardPlannedDates,
+  validateWizardBasicData,
   matchesWizardPlannedDateFilters,
   matchesPlannedDateFilters,
   parseWizardPrazoForDisplay,
@@ -157,5 +158,19 @@ describe('datas previstas obrigatórias', () => {
   })
   it('não restaura o prazo anterior se os campos forem apagados', () => {
     expect(buildDadosParaApi({ ...baseDados, prazoEstimado:'2026-12-15' }, { inicioPrevisto:'', fimPrevisto:'' }).prazoEstimado).toBe('')
+  })
+})
+
+
+describe('ordem das mensagens dos dados básicos', () => {
+  const empty = { inicioPrevisto:'', fimPrevisto:'' }
+  it('retorna somente o primeiro campo inválido na ordem visual', () => {
+    expect(validateWizardBasicData('   ', empty)).toBe('Informe o nome da esteira.')
+    expect(validateWizardBasicData('OS 123', empty)).toBe('Informe a data de início previsto da esteira.')
+    expect(validateWizardBasicData('OS 123', { ...empty, inicioPrevisto:'2026-02-30' })).toBe('Informe uma data de início previsto válida.')
+    expect(validateWizardBasicData('OS 123', { ...empty, inicioPrevisto:'2026-12-14' })).toBe('Informe a data de fim previsto da esteira.')
+    expect(validateWizardBasicData('OS 123', { inicioPrevisto:'2026-12-14', fimPrevisto:'2026-02-30' })).toBe('Informe uma data de fim previsto válida.')
+    expect(validateWizardBasicData('OS 123', { inicioPrevisto:'2026-12-14', fimPrevisto:'2026-12-13' })).toBe('O início previsto não pode ser posterior ao fim previsto.')
+    expect(validateWizardBasicData('OS 123', { inicioPrevisto:'2026-12-14', fimPrevisto:'2026-12-14' })).toBeNull()
   })
 })

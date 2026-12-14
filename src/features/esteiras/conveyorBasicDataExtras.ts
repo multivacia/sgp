@@ -120,10 +120,18 @@ export function parseWizardExtrasFromPersisted(
 /** Validação antes de qualquer gravação da criação/alteração. */
 export function validateWizardPlannedDates(extras: WizardExtras): string | null {
   const { inicioPrevisto: start, fimPrevisto: end } = extras
-  if (!start || !end) return 'Informe o início e o fim previstos da esteira.'
-  if (!isValidIsoDate(start) || !isValidIsoDate(end)) return 'Informe datas previstas válidas.'
+  if (!start.trim()) return 'Informe a data de início previsto da esteira.'
+  if (!isValidIsoDate(start)) return 'Informe uma data de início previsto válida.'
+  if (!end.trim()) return 'Informe a data de fim previsto da esteira.'
+  if (!isValidIsoDate(end)) return 'Informe uma data de fim previsto válida.'
   if (start > end) return 'O início previsto não pode ser posterior ao fim previsto.'
   return null
+}
+
+/** Primeiro erro na ordem visual dos campos obrigatórios. */
+export function validateWizardBasicData(nome: string, extras: WizardExtras): string | null {
+  if (!nome.trim()) return 'Informe o nome da esteira.'
+  return validateWizardPlannedDates(extras)
 }
 
 export function buildDadosParaApi(
