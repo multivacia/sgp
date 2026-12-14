@@ -174,7 +174,7 @@ describe('QuickTimeEntryDrawer — "Carregar mais"', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Apontar' }))
 
     fireEvent.change(screen.getByLabelText(/Tempo \(minutos\)/), { target: { value: '15' } })
-    fireEvent.change(screen.getByLabelText('Evolução acumulada da atividade (%)'), { target: { value: '0' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar este avanço' }))
     mocks.listTimeEntryCandidates.mockClear()
     fireEvent.click(screen.getByRole('button', { name: 'Salvar apontamento' }))
 

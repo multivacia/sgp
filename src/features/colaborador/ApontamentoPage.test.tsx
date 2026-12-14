@@ -71,7 +71,7 @@ describe('ApontamentoPage — data de realização', () => {
       'Data em que o trabalho foi realizado',
     )) as HTMLInputElement
     expect(dateInput.value).toBe(operationalTodayIso())
-    fireEvent.change(screen.getByLabelText('Evolução acumulada da atividade (%)'), { target: { value: '35' } })
+    fireEvent.change(screen.getByLabelText('Quanto do trabalho já está feito?'), { target: { value: '35' } })
     fireEvent.click(screen.getByRole('button', { name: 'Registrar apontamento' }))
     await waitFor(() => expect(mocks.postConveyorStepTimeEntry).toHaveBeenCalledTimes(1))
     const body = mocks.postConveyorStepTimeEntry.mock.calls[0]![2] as { entryAt: string }
@@ -85,7 +85,7 @@ describe('ApontamentoPage — data de realização', () => {
     renderPage()
     await screen.findByLabelText('Data em que o trabalho foi realizado')
     fireEvent.click(screen.getByRole('button', { name: 'Ontem' }))
-    fireEvent.change(screen.getByLabelText('Evolução acumulada da atividade (%)'), { target: { value: '35' } })
+    fireEvent.change(screen.getByLabelText('Quanto do trabalho já está feito?'), { target: { value: '35' } })
     fireEvent.click(screen.getByRole('button', { name: 'Registrar apontamento' }))
     await waitFor(() => expect(mocks.postConveyorStepTimeEntry).toHaveBeenCalledTimes(1))
     const yesterday = shiftIsoDate(operationalTodayIso(), -1)
@@ -101,7 +101,7 @@ describe('ApontamentoPage — data de realização', () => {
     renderPage()
     const dateInput = await screen.findByLabelText('Data em que o trabalho foi realizado')
     fireEvent.change(dateInput, { target: { value: shiftIsoDate(operationalTodayIso(), 1) } })
-    fireEvent.change(screen.getByLabelText('Evolução acumulada da atividade (%)'), { target: { value: '0' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar este avanço' }))
     const btn = screen.getByRole('button', { name: 'Registrar apontamento' }) as HTMLButtonElement
     expect(btn.disabled).toBe(true)
   })
