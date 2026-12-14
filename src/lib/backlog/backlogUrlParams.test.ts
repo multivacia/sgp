@@ -3,6 +3,7 @@ import {
   backlogHasScopeAtivas,
   completedAtWithinPeriod,
   parseBacklogCompletedPeriod,
+  parseBacklogPlannedDate,
   listConveyorsQueryFromBacklogUrl,
   normalizeBacklogSearchParams,
   parseBacklogDaysWindow,
@@ -237,5 +238,21 @@ describe('aba do Painel operacional (aba=)', () => {
     expect(n).not.toBeNull()
     expect(n!.has('aba')).toBe(false)
     expect(n!.get('situacao')).toBe('finalizadas')
+  })
+})
+
+
+describe('datas previstas no filtro de backlog', () => {
+  it('aceita datas civis independentes e preserva a aba e filtros existentes', () => {
+    const sp = params('aba=historico&priority=alta&plannedStartFrom=2026-12-07&plannedEndTo=2026-12-15')
+    expect(parseBacklogPlannedDate(sp, 'plannedStartFrom')).toBe('2026-12-07')
+    expect(parseBacklogPlannedDate(sp, 'plannedEndTo')).toBe('2026-12-15')
+    expect(normalizeBacklogSearchParams(sp)).toBeNull()
+    expect(withBacklogTab(sp, 'operacional').get('plannedEndTo')).toBe('2026-12-15')
+  })
+  it('remove data inválida sem remover o outro limite', () => {
+    const sp = params('plannedStartFrom=2026-02-30&plannedEndTo=2026-12-15')
+    expect(parseBacklogPlannedDate(sp, 'plannedStartFrom')).toBe('')
+    expect(normalizeBacklogSearchParams(sp)?.toString()).toBe('plannedEndTo=2026-12-15')
   })
 })
