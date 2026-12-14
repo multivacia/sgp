@@ -1,5 +1,6 @@
 import type { CreateConveyorDados } from '../../domain/conveyors/conveyor.types'
 import { parseFlexibleDeadlineToDate } from '../../lib/backlog/operationalBuckets'
+import { isValidIsoDate } from '../../domain/operational/workDate'
 
 export type WizardExtras = {
   inicioPrevisto: string
@@ -59,6 +60,33 @@ function stripToCivilDate(raw: string | null): string {
   const trimmed = raw.trim()
   const m = /^(\d{4}-\d{2}-\d{2})/.exec(trimmed)
   return m?.[1] ?? trimmed
+}
+
+/** Data civil estrita para filtros: não converte o horário nem aceita prazo textual livre. */
+function plannedCivilDate(raw: string | null): string {
+  const value = raw?.trim() ?? ''
+  const iso = /^(\d{4}-\d{2}-\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?$/.exec(value)
+  const br = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value)
+  const date = iso?.[1] ?? (br ? `${br[3]}-${br[2].padStart(2, '0')}-${br[1].padStart(2, '0')}` : '')
+  return isValidIsoDate(date) ? date : ''
+}
+
+/** Filtra por início previsto >= início informado e fim previsto <= fim informado.
+ * Sem filtros, mantém todas as linhas. Prazo legado datado representa apenas o fim.
+ */
+export function matchesWizardPlannedDateFilters(
+  prazoEstimado: string | null | undefined,
+  startFrom: string,
+  endTo: string,
+): boolean {
+  if (!startFrom && !endTo) return true
+  if (startFrom && endTo && startFrom > endTo) return false
+  const prazo = prazoEstimado?.trim() ?? ''
+  const { inicio, fim } = parseWizardPrazoRawParts(prazo)
+  const start = plannedCivilDate(inicio)
+  const end = plannedCivilDate(inicio || fim ? fim : prazo)
+  return (!startFrom || (Boolean(start) && start >= startFrom)) &&
+    (!endTo || (Boolean(end) && end <= endTo))
 }
 
 export function stripWizardPlanningFromObservacoes(observacoes: string): string {
