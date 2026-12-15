@@ -7,6 +7,7 @@ import { BacklogTable } from './BacklogTable'
 
 vi.mock('react-router-dom', () => ({
   useNavigate: () => () => {},
+  useLocation: () => ({ pathname: '/app/backlog', search: '', hash: '', state: null, key: 'test' }),
 }))
 
 vi.mock('../../lib/use-auth', () => ({
@@ -45,13 +46,16 @@ describe('BacklogTable — colunas visíveis no Painel Operacional', () => {
     expect(html).not.toContain('Sem análise ARGOS')
   })
 
-  it('mantém colunas Esteira / OS, Responsável, Prioridade, Situação, Entrada e Ações', () => {
+  it('mantém colunas operacionais, datas previstas e Data Cadastramento', () => {
     const html = renderTable()
     expect(html).toContain('Esteira / OS')
     expect(html).toContain('Responsável')
     expect(html).toContain('Prioridade')
     expect(html).toContain('Situação')
-    expect(html).toContain('Entrada')
+    expect(html).toMatch(/>\s*Início previsto\s*</)
+    expect(html).toMatch(/>\s*Fim previsto\s*</)
+    expect(html).toMatch(/>\s*Data Cadastramento\s*</)
+    expect(html).not.toMatch(/>\s*Entrada\s*</)
     expect(html).toContain('Ações')
   })
 
