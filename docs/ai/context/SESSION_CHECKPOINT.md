@@ -1,67 +1,94 @@
-# SESSION_CHECKPOINT — Continuidade entre sessões
+# SESSION_CHECKPOINT — SGP+ | 14/12/2026 (SP)
 
-> Arquivo de estado transitório.
-> Deve ser sobrescrito/atualizado quando houver handoff entre chats ou contexto alto.
-> Não usar como fonte da verdade sem validar Git e código.
-> Manter compacto; alvo recomendado: até ~120 linhas.
+> Handoff atual. Validar HEAD, PR, CI e fonte real antes de qualquer alteração. Este documento substitui o checkpoint transitório de 11/12, preservado integralmente no commit 8cab725be81f38e8eb1f8bfc78ca4a5e38edb318 (develop). Consultar aquele checkpoint para detalhes da auditoria anterior, D01–D12, IND-01–11 e AUD-01–08; não tratar suas pendências superadas como estado atual.
 
-## Identificação
+## 1. Estado Git e governança
 
-- TASK_ID: `dashboard-periodo-personalizado-ptbr` (anterior na mesma branch: `hotfix-listagem-atividades-tati`, validado pelo usuário)
-- Atualizado em: `2026-10-20 ~20:10 UTC`
-- Branch: `hotfix/listagem-atividades-tati` (base `origin/main` `40a519dd`)
-- HEAD: ver `git log -1 origin/hotfix/listagem-atividades-tati`
-- Working tree: `clean` após o commit
+- Repositório `multivacia/sgp`. TASK_ID `painel-operacional-prazos-1.12.8`.
+- Branch de trabalho `feature/painel-operacional-prazos-1.12.8`, versão 1.12.8 em app-version.json. Último HEAD funcional confirmado: e465a18429693665b6ab919809a4ad7c9a383521. Este checkpoint será um commit exclusivamente documental posterior.
+- PR #46: https://github.com/multivacia/sgp/pull/46, aberto, draft=true, mergeable=true no momento da consulta. Antes do checkpoint: 23 commits à frente de develop, 0 atrás, 78 arquivos no diff. Mergeable não equivale a CI verde.
+- Refs confirmadas: develop 8cab725be81f38e8eb1f8bfc78ca4a5e38edb318; homol f8873d04ed5ab91f093441638c93fec9f8633bbc; main 6407bb780484625b3d418d3a8e953b04b233624c. develop 1.2.8, main/homol 1.11.0 conforme último inventário; só a feature passa a 1.12.8.
+- Nenhum merge, deploy, migration em ambiente compartilhado, atualização de produção ou execução de saneamento autorizado nesta etapa. Fluxo de publicação develop → homol → main, aprovação humana por etapa. Não alterar secrets/workflows nem fazer force push. Usuário autorizou somente checkpoint/retorno documental nesta tarefa.
+- Ler AGENTS.md, CLAUDE.md, docs/ai/context/PROJECT_CONTEXT.md e docs/ai/returns/painel-operacional-prazos-1.12.8-retorno.md. Código/Git e decisões humanas prevalecem. Não repetir perguntas já respondidas.
 
-## Objetivo atual
+## 2. CI/CD — bloqueador de publicação confirmado
 
-Dashboard: filtro único Data inicial/Data final (Operacional e Gerencial) e textos em pt-BR sem termos técnicos.
+- CI #226, commit funcional e465a18, run https://github.com/multivacia/sgp/actions/runs/49391438021, job 152016450549, completed/failure. Instalação front/back OK; tsc -b + vite build frontend OK; npm run verify:deploy falhou na suíte frontend: 234/236 arquivos OK, 1559/1565 testes OK, 6 falhas, exit 1.
+- Cinco falhas em src/components/backlog/BacklogTable.test.ts: mock react-router-dom sem export useLocation. Revisar também asserção de cabeçalho Entrada agora Data Cadastramento e novas colunas; não enfraquecer testes.
+- Uma falha em src/lib/shell/app-nav-config.test.ts, teste “mantém as duas novidades e exige permissão gerencial”: expected undefined to be true. Revisar expectativa obsoleta da rota/menu de Pendências após unificação; validar redirecionamento e permissões, não restaurar menu duplicado sem decisão.
+- Testes confirmados verdes no mesmo log: QuickTimeEntryDrawer.pagination.test.tsx 7/7; useCursorPagedList.test.ts 11/11; ApontamentoPage.test.tsx 3/3; ActivityProgressField.test.tsx 3/3; conveyorProgressPage.test.ts 11/11; productionOverviewFilters.test.ts 1/1. Logs de erro de rede simulada em teste não são falha adicional.
+- Runs anteriores #222–225 também failure. Build backend e suíte backend não confirmados por #226, que parou no frontend. Verificar novamente após o checkpoint. Não declarar versão certificada. Prioridade técnica: corrigir os seis testes, executar verify:deploy e testes backend específicos (inclusive migration e relatório consolidado) em ambiente descartável.
+- CI Node 22. Workflows atuais não garantem gating CI antes de deploy HML/PROD; não alterar automaticamente. Riscos/planejamento CI/CD do checkpoint de 11/12 continuam.
 
-## Estado em uma frase
+## 3. Implementações da versão 1.12.8 e decisões fechadas
 
-**Implementado e validado em ambiente isolado**; não homologado; sem merge, deploy ou migration.
+### D01 — datas previstas / Painel Operacional
 
-## Concluído
+- D01: início/fim previstos são datas civis de São Paulo, sem hora. Fim previsto é estimativa interna ajustável. Atraso de início e de conclusão são distintos e podem coexistir. Exemplo 07/12–15/12: 08/12 A iniciar = atraso início; 11/12 Em andamento = dentro do prazo de conclusão; 16/12 Em andamento = atraso conclusão; 16/12 A iniciar = ambos. Implementação completa dessa classificação e auditoria de consumidores ainda pendente.
+- Migration 0055_conveyor_planned_dates.sql: duas colunas DATE anuláveis, planned_start_date/planned_end_date; parse estrito ISO/BR e trigger para sincronizar a partir do texto estimated_deadline, preservado durante transição. Não executada pela assistência em banco compartilhado. Sem NOT NULL/CHECK de intervalo ou índice adicional; restrições DB futuras após regularização (janeiro/2027, a validar). Não remover texto/trigger sem revisar todos os consumidores.
+- Painel: filtros por início e fim, colunas de datas previstas e Data Cadastramento; mês civil atual automático com anteriores abertas, histórico do mês; filtros/contadores antes da paginação, limpar filtros, Mês atual, preservar contexto ao voltar do detalhe. Tati confirmou contenção: início >= limite inicial e fim <= limite final, inclusivos, não interseção. Limite isolado funciona isoladamente. Não reintroduzir overlap no período manual. Criação/edição exigem nome e ambas datas válidas, ordenadas, mensagens amigáveis; conclusão/execução legado preservada.
+- Refs principais: 4d55a0c (versão); 5007d42 (migration/API); 186bd5b (limpeza visual); 4fd3879 (mês/KPIs); 94deeb1 (colunas/limpar); d1b869c (validar datas); a81aae5/6660519 (mensagens); a14ebb75 revertido por e98cd24 (contenção).
+- Validar migration somente em cópia local isolada: SELECT id,code,name,planned_start_date,planned_end_date FROM conveyors WHERE planned_start_date IS NULL OR planned_end_date IS NULL OR planned_start_date > planned_end_date; e SELECT count(*) FROM conveyors c CROSS JOIN LATERAL sgp_conveyor_planned_dates(c.estimated_deadline) p WHERE c.planned_start_date IS DISTINCT FROM p.start_date OR c.planned_end_date IS DISTINCT FROM p.end_date; esperado 0 divergências. Confirmar consumidores de estimated_deadline ainda antigos, D01-F01 não equivale a auditoria inteira resolvida.
 
-- Listagem (hotfix anterior): paginação keyset em Apontar horas, Kiosk e backlog.
-- Dashboard:
-  - API com `startDate`/`endDate` (dias civis de SP; limite superior exclusivo);
-  - compatível com `days`/`realizedPeriodPreset`;
-  - filtro único persistido em `sgp.dashboard.period`;
-  - padrão inicial 01/10/2026 a 20/10/2026;
-  - detalhamento no Backlog com `completedFrom`/`completedTo`.
+### Evolução das Esteiras + Pendências de Produção
 
-## Decisões já tomadas
+- Tela única /app/gestao/evolucao-esteiras, duas abas; rota antiga redireciona com ?visao=pendencias. Permissão conveyors.create preservada. Filtros comuns OS, situação, datas previstas (contenção); período dos apontamentos e excedente só Evolução; distribuição só Pendências; colaborador = autor/esteiras relacionadas na Evolução vs alocação direta nas Pendências. Sem período padrão obrigatório nesta tela. Pendências acumuladas, não restritas à data dos apontamentos; não compensar excedentes; excluir concluídas/dispensadas e saldo zero conforme regra atual; inventário de abertas sem saldo continua questão D02.
+- API GET /management/production-overview e /export.xlsx; Excel cinco abas Resumo Geral, Por Colaborador, Atividades Pendentes, Evolução das Esteiras, Apontamentos. Mesmos filtros aplicados; seleção/navegação local, paginação e seleção PDF não exportadas. Reconsulta, não garantia da mesma fotografia se alterações concorrentes. PDF e tickets existentes preservados. Datas início/fim na linha de esteira (dd/mm/yyyy) e Excel, PDF sem novas colunas.
+- Refs: 06af6c6, b6a30bb, edca5eb. Validar build backend, testes production-overview/production-pending, exportação real e filtros; não confundir saldo agregado da Evolução com carga pendente por atividade.
 
-- Preferências antigas não migradas (pedido explícito).
-- Sem limite de extensão do período.
-- `operationalLabels` (Jornada) e textos do Backlog fora do escopo.
+### Evolução física no apontamento normal e UX
 
-## Pendências
+- Campo já existe: conveyor_time_entries.session_completion_pct SMALLINT NULL ou inteiro 0–100, migration 0046. mark_as_done independente. minutes, executed_quantity e situação operacional têm semânticas distintas. O percentual é evolução acumulada GLOBAL da atividade, não incremento nem soma, independente de colaborador/horas. Recuperar último registro válido por entry_at DESC, created_at DESC, id DESC; não MAX percentual; correção pode reduzir avanço. Para passado, não utilizar avaliação atual como fotografia histórica.
+- REGRA HUMANA DEFINITIVA: atividade pode ser concluída operacionalmente mesmo abaixo de 100%; 100% também não conclui automaticamente. NÃO implementar força automática para 100% na conclusão. Preservar percentuais declarados, inclusive zero. Sem percentuais anteriores = desconhecido (não atribuir zero automaticamente). Reabertura exige regra específica ainda pendente.
+- Commit cbd0a98: normal Apontar horas (QuickTimeEntryDrawer inclusive exceções) e ApontamentoPage exigem escolha explícita; recuperar último percentual global, confirmação/manutenção do anterior; mudar data limpa seleção; API valida inteiro 0–100 e transmite nos três caminhos normal/alocação/plano/exceção; progressOrigin COLLABORATOR no metadata_json. API ainda opcional por compatibilidade. Sem migração nova.
+- Commit 272ec76: componente src/components/operational/ActivityProgressField.tsx substitui lista por barra, linguagem simples “Quanto do trabalho já está feito?”, Começo/Metade/Todo feito, frases conforme avanço, número secundário, confirmação explícita (inclusive 0). Usuário aprovou UX. Nenhuma mudança Modo Fábrica. Gestor em nome de outro, fluxo Outra atividade do Kiosk, conclusão sem horas, edição/remoção e regras de reabertura exigem avaliação posterior. Kiosk atual principal recupera último percentual por colaborador (diferente do novo normal); usuário pediu considerar gravação principal OK, não certificar execução real.
+- Commits 43e829e e e465a18: após apontar, recarrega páginas já carregadas com cursores novos e filtros/pesquisa preservados; ancora card por ID + posição relativa, se removido tenta próximo e anterior; voltar sem salvar preserva posição sem recarga; nova pesquisa reinicia. Hook useCursorPagedList preserva comportamento padrão para outros consumidores; nova opção opt-in. CI direcionado verde, validação visual/local pendente.
 
-- Homologação (roteiros nos dois retornos).
-- Padronizar a linguagem do Backlog e da Jornada.
-- Agenda da semana (backlog paginado).
-- Falhas preexistentes no servidor: `env.test` e `weekly-view.http` (`=SUM`).
-- Depois do aceite: PR para `main` e reconciliação na `develop`.
+## 4. Auditoria EV-F01–EV-F06 e evolução física
 
-## Próxima ação exata
+Evidência da tela: 4 esteiras, previsto 55h25, realizado 28h59, falta 26h26, excedente agregado zero, evolução média 96%, eficiência ponderada 81,4%, Atenção, +279 min/+22,9%, 19 no cálculo (11 parciais), 68 não iniciadas, 3 sem previsão. Consumo 52,3%. Cálculos existentes NÃO corrigidos nesta versão:
+- EV-F01 média aritmética de percentuais das esteiras não pondera carga; EV-F02 consumo de horas não é evolução física; EV-F03 saldo agregado compensa excedentes entre atividades; EV-F04 eficiência parcial usa todo previsto mesmo sem conclusão; EV-F05 sem apontamentos no recorte pode ser rotulada não iniciada; EV-F06 dispensadas podem aparecer sem tempo previsto.
+- EV-F04.02 ausência de percentual no legado; .03 fluxo Outra atividade sem coleta; .04 Kiosk recupera por colaborador; .05 Evolução não usa campo. Normal já implementado conforme seção 3. Separar controle de horas, evolução operacional/física e eficiência. Proposta de eficiência parcial estimada = (previsto total × avanço físico/100) / realizado acumulado ×100, hipótese proporcional ainda a validar, não confundir com ganho definitivo; sem percentual confiável não calculável, ainda detectar excesso de orçamento. Como conclusão operacional pode ocorrer abaixo de 100%, não presumir regra antiga de eficiência definitiva com 100% para novas conclusões. Não alterar indicadores sem aprovação das fórmulas, períodos, origens e cobertura.
+- D02–D12, histórico da transição A_INICIAR→EM_ANDAMENTO ausente como evento específico e demais AUD/IND permanecem em análise. Ver checkpoint anterior. Backend fonte de verdade; sem criar serviços novos. Diferenciar saldo de horas, execução, atraso e previsão.
 
-- Homologar o Dashboard e a listagem na branch `hotfix/listagem-atividades-tati`.
+## 5. Saneamento legado — prioridade operacional, NÃO EXECUTADO
 
-## Não repetir
+### Evidência e escopo aprovado
 
-- Não ler as chaves antigas do Dashboard.
-- Não usar `new Date('YYYY-MM-DD')` para limites de período.
-- Não rodar lint com `server/dist` presente.
-- Não force-push.
+- Dump mascarado sgp_prod_20261210.dump (10/12): relatório reanalisado nesta conversa: 1.389 apontamentos, 1.379 válidos, nenhum percentual preenchido; 2 metadata_json.accessChannel=PRODUCTION_AVATAR_PIN, ambos UNASSIGNED_EXCEPTION do fluxo Outra atividade sem sessionCompletionPct; 1.377 sem identificação canal. Não inferir canal a partir de entry_mode manual. 1.057 atividades concluídas, 917 candidatas na contagem inicial, 140 para revisão. Dump antigo não é fonte atual para executar.
+- Usuário executou consulta READ ONLY e forneceu retorno completo Texto colado(20261214-203312).txt. Contagens rechecadas programaticamente no arquivo durante este handoff: 1.075 linhas/atividades distintas; CANDIDATA_REGULARIZACAO 924 (69 esteiras, 1.026 apontamentos), REVISAR_SEM_APONTAMENTOS 139, FORA_DO_LEGADO 10 (11/12:4; 12/12:4; 14/12:2), REVISAR_ESTEIRA_CANCELADA 2. 703 candidatas em 53 finalizadas/763 apontamentos e 221 em 16 em andamento/263 apontamentos. Distribuição número de apontamentos: 853×1, 54×2, 7×3, 6×4, 4×5. 29 sem previsão positiva; nenhuma candidata tem percentual preenchido ou último entry_at posterior à data de conclusão. Não publicar dump, UUIDs/nomes individuais ou retorno bruto no repo.
+- Corte inicial acordado na consulta: conclusão anterior a 2026-12-11 00:00:00-03. Candidata: STEP não excluído, COMPLETED, esteira não excluída/não cancelada, hierarquia AREA/OPTION existente, conclusão com data antes do corte e evento CONVEYOR_STEP_COMPLETED existente, pelo menos um apontamento não excluído, nenhum percentual não nulo no conjunto da atividade. Não ampliar corte ou candidatos automaticamente. 924 é fotografia do retorno, NÃO quantidade garantida da próxima execução.
+- Regra excepcional aprovada: atribuir 100% por convenção de regularização do legado às candidatas validadas, NÃO como prova de avanço físico real nem regra futura de conclusão. Preservar qualquer percentual informado; não alterar atividades abertas/reabertas/dispensadas, sem apontamentos, canceladas ou fora do corte. 100% atribuído pelo sistema é distinguível de avaliação do colaborador.
+- Decisão final: atualizar SOMENTE o último apontamento válido por atividade (ordem entry_at DESC, created_at DESC, id DESC). Não atualizar os 1.026 registros indistintamente: impacto esperado na fotografia 924 UPDATEs, 102 apontamentos anteriores preservados, 924 eventos, zero inserções de apontamentos, zero alteração de minutos/status/colaborador/data original/quantidade/mark_as_done. Manter JSON anterior e updated_at da regularização; não fabricar histórico na data original.
 
-## Referências úteis
+### SQL transacional a preparar e validar
 
-- `docs/ai/returns/dashboard-periodo-personalizado-ptbr-retorno.md`
-- `docs/ai/returns/hotfix-listagem-atividades-tati-retorno.md`
+- Sem funcionalidade temporária; SQL direto resolve persistência/auditoria, mas UI/indicadores futuros devem reconhecer origem. Na mesma transação UPDATE conveyor_time_entries.session_completion_pct=100, merge metadata_json (progressOrigin=SYSTEM_BACKFILL, progressPreviousValue=null, progressNewValue=100, progressReason, progressUpdatedAt real); preservar campos anteriores, considerar JSON não objeto como exceção, e capturar valores anteriores para auditoria.
+- INSERT conveyor_operational_events: event_type MANUAL_NOTE (tipo existente), source RECONCILIATION (fonte existente), previous_value NULL, new_value '100', reason REGULARIZACAO_EVOLUCAO_LEGADO, created_by NULL, occurred_at/created_at reais, metadata_json com apontamento ID, origem SYSTEM_BACKFILL, motivo e valores anterior/novo; idempotency_key determinística por atividade/lote (índice único parcial já existe). Não inventar novo enum/tipo sem adaptar backend. Avaliar como histórico UI apresenta MANUAL_NOTE; dado persistido não garante rótulo adequado.
+- Reexecutar consulta READ ONLY após encerramento dos apontamentos; confirmar banco/porta com current_database() e configuração, backup, comparar candidatos e divergências, checar data de corte também de apontamentos (entry_at/created_at e ajustes posteriores), última conclusão/reabertura e vínculos/triggers (inclusive alocação removida), evitar alterar registros fora do escopo. Se houver dúvida, excluir/revisar antes de DML. Capturar IDs exatos com plano determinístico e revalidar na transação; evitar race com novos apontamentos; não executar concorrente com produção ativa. Planejar abort em contagem divergente e rollback integral em falha de evento, trigger ou concorrência. Não usar ON CONFLICT DO NOTHING para mascarar evento faltante.
+- Testar script em base descartável primeiro; gerar relatório pré/pós (candidatos, linhas atualizadas/eventos, igualdade de contagens, horas/quantidades/status preservados, amostras sem dados sensíveis, reexecução idempotente). Primeira execução transacional termina ROLLBACK, não COMMIT. Não confundir autorização de escrever SQL com autorização para executar SQL de escrita. COMMIT produção exclusivamente com autorização explícita específica após validação. Nenhum acesso VPS/DB nesta tarefa.
+- Lembrete criado para 14/12 à noite ~19h SP (automação 6b20539f7794819194461c811d350ec6), apenas retomada/revisão, não execução automática. Verificar se já disparou; não duplicar.
+- Prioridade ao retomar: conferir estado atual, confirmar se apontamentos encerraram e se relatório ainda é válido; preparar SQL de ensaio ROLLBACK quando solicitado. Corrigir CI em paralelo lógico apenas quando autorizado; não fazer promoção automática. Retomar indicadores depois do saneamento validado e regras aprovadas.
 
-## Uso de contexto / sessão
+## 6. Ambiente e comandos de validação
 
-- Percentual confiável disponível: `INDISPONÍVEL`
-- Observação: não estimar percentuais quando a ferramenta não expuser a métrica.
+- Local Windows PowerShell, C:\Users\gustavoalmeida\Documents\sgp-local. Front http://localhost:5173, API 4000, PG18 local. Verificar branch/HEAD/working tree antes de pull; não sobrescrever trabalho local.
+```powershell
+git fetch origin --prune
+git status -sb
+git switch feature/painel-operacional-prazos-1.12.8
+git pull --ff-only origin feature/painel-operacional-prazos-1.12.8
+git status -sb
+Get-Content .\app-version.json -Encoding UTF8
+npm run verify:deploy
+```
+- Só após confirmar DB local descartável: npm run server:migrate (0055). Reiniciar API e front. Testes backend específicos: npm --prefix server test -- src/tests/dashboard-drilldown.test.ts src/tests/conveyor-planned-dates.integration.test.ts src/tests/conveyor-planned-dates.validation.test.ts src/tests/production-pending.test.ts src/tests/production-overview.test.ts. Confirmar scripts/fixtures e execução real; integração pode pular sem DB. Validação visual: datas, filtros, Excel/PDF, percentual em ambos canais normais, conclusão <100%, posição na página 2, sequência, tema claro/escuro.
+- VPS Ubuntu 22.04, sem Docker, Nginx React, PM2 Node. PROD sgp-api API 4000 / PG18 5433 sgp_prod; HML sgp-api-homol API 4001 / PG18 5434 sgp_homol. Dados da infra conforme documentação anterior, não reconfirmados por SSH. Nunca restaurar dump sobre produção. Não executar migration/deploy compartilhado sem autorização.
+
+## 7. Handoff
+
+1. Ler checkpoint e retorno, verificar refs/CI. Se divergirem, informar.
+2. Prioridade do usuário: saneamento à noite, somente quando não houver apontamentos concorrentes; preparar relatório e ensaio antes de COMMIT. Não presumir concluído.
+3. Corrigir seis falhas conhecidas do CI com autorização, validar suíte e integração, antes de qualquer promoção. Regras EV/D02+ ainda em análise.
+4. Não repetir regras aprovadas. Trabalhar incrementalmente, manter histórico e autorização explícita.
+5. Uso/tokens disponíveis: INDISPONÍVEL — a sessão não fornece métrica confiável. Sem checkout local completo ou execução de testes/DB nesta atualização; CI consultado e contagens do relatório rechecadas.

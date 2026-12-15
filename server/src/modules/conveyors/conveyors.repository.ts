@@ -43,6 +43,8 @@ export type ConveyorListRow = {
   operational_status: ConveyorOperationalStatusDb
   completed_at: string | null
   estimated_deadline: string | null
+  planned_start_date?: string | null
+  planned_end_date?: string | null
   total_steps: number
   panel_section: ConveyorPanelSection
   panel_section_manual: boolean
@@ -172,6 +174,8 @@ export type ConveyorDetailRow = {
   created_at: string
   completed_at: string | null
   estimated_deadline: string | null
+  planned_start_date?: string | null
+  planned_end_date?: string | null
   total_options: number
   total_areas: number
   total_steps: number
@@ -229,6 +233,8 @@ export async function findConveyorById(
     created_at: Date
     completed_at: Date | null
     estimated_deadline: string | null
+    planned_start_date: string | null
+    planned_end_date: string | null
     total_options: number
     total_areas: number
     total_steps: number
@@ -256,6 +262,8 @@ export async function findConveyorById(
       created_at,
       completed_at,
       estimated_deadline,
+      to_char(planned_start_date, 'YYYY-MM-DD') AS planned_start_date,
+      to_char(planned_end_date, 'YYYY-MM-DD') AS planned_end_date,
       total_options,
       total_areas,
       total_steps,
@@ -288,6 +296,8 @@ export async function findConveyorById(
     created_at: row.created_at.toISOString(),
     completed_at: row.completed_at ? row.completed_at.toISOString() : null,
     estimated_deadline: row.estimated_deadline,
+    planned_start_date: row.planned_start_date,
+    planned_end_date: row.planned_end_date,
     total_options: row.total_options,
     total_areas: row.total_areas,
     total_steps: row.total_steps,
@@ -575,6 +585,8 @@ export async function updateConveyorOperationalStatus(
     created_at: Date
     completed_at: Date | null
     estimated_deadline: string | null
+    planned_start_date: string | null
+    planned_end_date: string | null
     total_options: number
     total_areas: number
     total_steps: number
@@ -616,6 +628,8 @@ export async function updateConveyorOperationalStatus(
       created_at,
       completed_at,
       estimated_deadline,
+      to_char(planned_start_date, 'YYYY-MM-DD') AS planned_start_date,
+      to_char(planned_end_date, 'YYYY-MM-DD') AS planned_end_date,
       total_options,
       total_areas,
       total_steps,
@@ -646,6 +660,8 @@ export async function updateConveyorOperationalStatus(
     created_at: row.created_at.toISOString(),
     completed_at: row.completed_at ? row.completed_at.toISOString() : null,
     estimated_deadline: row.estimated_deadline,
+    planned_start_date: row.planned_start_date,
+    planned_end_date: row.planned_end_date,
     total_options: row.total_options,
     total_areas: row.total_areas,
     total_steps: row.total_steps,
@@ -877,6 +893,8 @@ export async function listConveyors(
       operational_status,
       completed_at,
       estimated_deadline,
+      to_char(conveyors.planned_start_date, 'YYYY-MM-DD') AS planned_start_date,
+      to_char(conveyors.planned_end_date, 'YYYY-MM-DD') AS planned_end_date,
       total_steps,
       ps.panel_section,
       ps.panel_section_manual
@@ -898,6 +916,8 @@ export async function listConveyors(
     operational_status: ConveyorOperationalStatusDb
     completed_at: Date | null
     estimated_deadline: string | null
+    planned_start_date: string | null
+    planned_end_date: string | null
     total_steps: number
     panel_section: ConveyorPanelSection
     panel_section_manual: boolean
@@ -915,6 +935,8 @@ export async function listConveyors(
     operational_status: row.operational_status,
     completed_at: row.completed_at ? row.completed_at.toISOString() : null,
     estimated_deadline: row.estimated_deadline,
+    planned_start_date: row.planned_start_date,
+    planned_end_date: row.planned_end_date,
     total_steps: row.total_steps,
     panel_section: row.panel_section,
     panel_section_manual: row.panel_section_manual,
@@ -1140,6 +1162,8 @@ export async function updateConveyorDados(
     created_at: Date
     completed_at: Date | null
     estimated_deadline: string | null
+    planned_start_date: string | null
+    planned_end_date: string | null
     total_options: number
     total_areas: number
     total_steps: number
@@ -1170,6 +1194,8 @@ export async function updateConveyorDados(
       created_at,
       completed_at,
       estimated_deadline,
+      to_char(planned_start_date, 'YYYY-MM-DD') AS planned_start_date,
+      to_char(planned_end_date, 'YYYY-MM-DD') AS planned_end_date,
       total_options,
       total_areas,
       total_steps,
@@ -1200,6 +1226,8 @@ export async function updateConveyorDados(
     created_at: row.created_at.toISOString(),
     completed_at: row.completed_at ? row.completed_at.toISOString() : null,
     estimated_deadline: row.estimated_deadline,
+    planned_start_date: row.planned_start_date,
+    planned_end_date: row.planned_end_date,
     total_options: row.total_options,
     total_areas: row.total_areas,
     total_steps: row.total_steps,
@@ -1485,6 +1513,8 @@ export async function lockConveyorForStructureUpdate(
     created_at: Date
     completed_at: Date | null
     estimated_deadline: string | null
+    planned_start_date: string | null
+    planned_end_date: string | null
     total_options: number
     total_areas: number
     total_steps: number
@@ -1512,6 +1542,8 @@ export async function lockConveyorForStructureUpdate(
       created_at,
       completed_at,
       estimated_deadline,
+      to_char(planned_start_date, 'YYYY-MM-DD') AS planned_start_date,
+      to_char(planned_end_date, 'YYYY-MM-DD') AS planned_end_date,
       total_options,
       total_areas,
       total_steps,
@@ -1545,6 +1577,8 @@ export async function lockConveyorForStructureUpdate(
     created_at: row.created_at.toISOString(),
     completed_at: row.completed_at ? row.completed_at.toISOString() : null,
     estimated_deadline: row.estimated_deadline,
+    planned_start_date: row.planned_start_date,
+    planned_end_date: row.planned_end_date,
     total_options: row.total_options,
     total_areas: row.total_areas,
     total_steps: row.total_steps,

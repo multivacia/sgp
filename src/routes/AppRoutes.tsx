@@ -24,9 +24,11 @@ import { OperationMatrixNewPage } from '../features/operation-matrix/OperationMa
 import { OperationMatrixEditorPage } from '../features/operation-matrix/OperationMatrixEditorPage'
 import { OperationMatrixPreviewPage } from '../features/operation-matrix/OperationMatrixPreviewPage'
 import { DashboardPage } from '../features/gestor/DashboardPage'
+import { DashboardDrillDownPage } from '../features/gestor/DashboardDrillDownPage'
 import { OperationalPlanningPage } from '../features/operational-planning/OperationalPlanningPage'
 import { WeeklyAgendaPage } from '../features/weekly-agenda/WeeklyAgendaPage'
 import { ConveyorProgressPage } from '../features/conveyor-progress/ConveyorProgressPage'
+import { GestaoApontamentosPage } from '../features/gestor/GestaoApontamentosPage'
 import { ApontamentoGestorPage } from '../features/gestor/ApontamentoGestorPage'
 import { MinhasAtividadesPage } from '../features/colaborador/MinhasAtividadesPage'
 import { ApontamentoPage } from '../features/colaborador/ApontamentoPage'
@@ -106,6 +108,16 @@ export function AppRoutes() {
               }
             />
             <Route
+              path="dashboard-novo"
+              element={
+                <RequireAnyPermission
+                  permissions={['dashboard.view_operational', 'dashboard.view_executive']}
+                >
+                  <DashboardDrillDownPage />
+                </RequireAnyPermission>
+              }
+            />
+            <Route
               path="planejamento-semanal"
               element={
                 <RequirePermission permission="conveyors.create">
@@ -118,6 +130,14 @@ export function AppRoutes() {
               element={
                 <RequirePermission permission="conveyors.create">
                   <WeeklyAgendaPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="gestao/pendencias-producao"
+              element={
+                <RequirePermission permission="conveyors.create">
+                  <Navigate to="/app/gestao/evolucao-esteiras?visao=pendencias" replace />
                 </RequirePermission>
               }
             />
@@ -262,6 +282,14 @@ export function AppRoutes() {
             <Route path="chamados" element={<SupportTicketsPage />} />
             <Route path="meu-trabalho" element={<MeuTrabalhoCockpitPage />} />
             <Route path="jornada" element={<JornadaPage />} />
+            <Route
+              path="gestao/apontamentos"
+              element={
+                <RequireAnyPermission permissions={['time_entries.edit_any', 'time_entries.delete_any']}>
+                  <GestaoApontamentosPage />
+                </RequireAnyPermission>
+              }
+            />
             <Route
               path="gestao/apontamento/:stepNodeId"
               element={

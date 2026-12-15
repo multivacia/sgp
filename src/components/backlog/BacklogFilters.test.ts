@@ -16,6 +16,12 @@ describe('BacklogFilters', () => {
         responsibleFilter: '',
         onResponsibleChange: () => {},
         responsibleOptions: ['Carlos', 'Marcos'],
+        plannedStartFrom: '',
+        onPlannedStartFromChange: () => {},
+        plannedEndTo: '',
+        onPlannedEndToChange: () => {},
+        onResetPlannedPeriod: () => {},
+        onClearFilters: () => {},
         pageSize: 25,
         onPageSizeChange: () => {},
       }),
@@ -26,7 +32,11 @@ describe('BacklogFilters', () => {
     expect(html).toContain('Prioridade')
     expect(html).toContain('Responsável')
     expect(html).toContain('Por página')
-    expect(html).toContain('Mais filtros (em breve)')
+    expect(html).toContain('Início previsto (a partir de)')
+    expect(html).toContain('Fim previsto (até)')
+    expect(html).toContain('Mês atual')
+    expect(html).toContain('Limpar filtros')
+    expect(html).not.toContain('Mais filtros (em breve)')
     expect(html).not.toContain('ARGOS:')
     expect(html).not.toContain('Sem análise ARGOS')
   })

@@ -5,6 +5,8 @@ export type ConveyorProgressConveyorRow = {
   code: string | null
   name: string
   operational_status: string
+  planned_start_date?: string | null
+  planned_end_date?: string | null
 }
 
 export type ConveyorProgressStepRow = {
@@ -47,6 +49,9 @@ export type ConveyorProgressAssigneeRow = {
 export type ConveyorProgressFilters = {
   search?: string
   operationalStatus?: string
+  operationalStatuses?: readonly string[]
+  plannedStartFrom?: string
+  plannedEndTo?: string
   timeEntryFrom?: string
   timeEntryTo?: string
   collaboratorId?: string
@@ -68,13 +73,27 @@ export async function listConveyorsForProgress(
     where.push(`c.operational_status = $${params.length}`)
   }
 
+  if (filters.operationalStatuses) {
+    params.push(filters.operationalStatuses)
+    where.push(`c.operational_status = ANY($${params.length}::text[])`)
+  }
+  if (filters.plannedStartFrom) {
+    params.push(filters.plannedStartFrom)
+    where.push(`c.planned_start_date >= $${params.length}::date`)
+  }
+  if (filters.plannedEndTo) {
+    params.push(filters.plannedEndTo)
+    where.push(`c.planned_end_date <= $${params.length}::date`)
+  }
   const r = await pool.query<ConveyorProgressConveyorRow>(
     `
     SELECT
       c.id::text AS id,
       c.code,
       c.name,
-      c.operational_status::text AS operational_status
+      c.operational_status::text AS operational_status,
+      to_char(c.planned_start_date, 'YYYY-MM-DD') AS planned_start_date,
+      to_char(c.planned_end_date, 'YYYY-MM-DD') AS planned_end_date
     FROM conveyors c
     WHERE ${where.join(' AND ')}
     ORDER BY c.created_at DESC

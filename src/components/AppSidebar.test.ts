@@ -51,7 +51,7 @@ describe('AppSidebar', () => {
     expect(html).toContain('Sistema de Gestão da Produção')
   })
 
-  it('renderiza badge Novo em Agenda da semana', () => {
+  it('renderiza badge Novo apenas em Gestão de Apontamentos, não em Agenda da semana', () => {
     const html = renderToStaticMarkup(
       createElement(AppSidebar, {
         open: true,
@@ -61,9 +61,13 @@ describe('AppSidebar', () => {
       }),
     )
 
-    expect(html).toContain('Agenda da semana')
-    expect(html).toContain('aria-label="Novo"')
-    expect(html).toContain('>Novo<')
+    const agenda = html.match(/<a[^>]*href="\/app\/agenda-semanal"[^>]*>[\s\S]*?<\/a>/)?.[0]
+    const apontamentos = html.match(/<a[^>]*href="\/app\/gestao\/apontamentos"[^>]*>[\s\S]*?<\/a>/)?.[0]
+    expect(agenda).toContain('Agenda da semana')
+    expect(agenda).not.toContain('aria-label="Novo"')
+    expect(apontamentos).toContain('Gestão de Apontamentos')
+    expect(apontamentos).toContain('aria-label="Novo"')
+    expect(apontamentos).toContain('>Novo<')
   })
 
   it('menu colaborador exibe Minha fila e Minha jornada sem itens redundantes', () => {

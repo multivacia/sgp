@@ -45,7 +45,7 @@ import {
 } from './conveyorOperationalStatus.js'
 import { serviceAnalyzeConveyorActivitySequence } from './conveyorActivitySequence.service.js'
 import type { ConveyorActivitySequenceAnalysis } from './conveyorActivitySequence.service.js'
-import { completeConveyorStepOnClient } from './conveyor-step-operational.service.js'
+import { completeConveyorStepOnClient, reopenConveyorStepOnClient } from './conveyor-step-operational.service.js'
 import type { ConveyorNodeStepOperationalStatusDb } from './stepOperationalStatus.js'
 import { isStepAbortedStatus } from './stepOperationalStatus.js'
 import { serviceCreateConveyorOperationalEvent } from './operational-events/conveyor-operational-events.service.js'
@@ -272,7 +272,7 @@ export type CreateTimeEntryInput = {
   voluntaryJustificationComplement?: string | null
   /** Para evento operacional opcional após insert. */
   actorAppUserId?: string | null
-  /** Avaliação subjetiva do colaborador sobre o estado atual da atividade (0-100). Kiosk only. */
+  /** Avaliação acumulada declarada da atividade (0-100), independente da conclusão. */
   sessionCompletionPct?: number | null
   /** Colaborador indicou que a atividade está concluída. Kiosk only. */
   markAsDone?: boolean
@@ -299,6 +299,7 @@ export type CreateTimeEntryForAppUserInput = {
   voluntaryJustificationComplement?: string
   entryAt?: Date
   entryMode?: 'manual' | 'guided' | 'imported'
+  sessionCompletionPct?: number | null
   markAsDone?: boolean
 }
 
@@ -405,6 +406,8 @@ export async function serviceCreateConveyorTimeEntryForAppUser(
       entryMode: input.entryMode,
       entryOrigin: 'ASSIGNED',
       exceptionJustification: null,
+      sessionCompletionPct: input.sessionCompletionPct,
+      metadataJson: input.sessionCompletionPct != null ? { progressOrigin: 'COLLABORATOR' } : null,
       markAsDone: input.markAsDone,
       sequence: seq,
     outOfSequenceJustificationId: input.outOfSequenceJustificationId,
@@ -435,6 +438,8 @@ export async function serviceCreateConveyorTimeEntryForAppUser(
       entryMode: input.entryMode,
       entryOrigin: 'ASSIGNED',
       exceptionJustification: null,
+      sessionCompletionPct: input.sessionCompletionPct,
+      metadataJson: input.sessionCompletionPct != null ? { progressOrigin: 'COLLABORATOR' } : null,
       markAsDone: input.markAsDone,
       sequence: seq,
     outOfSequenceJustificationId: input.outOfSequenceJustificationId,
@@ -475,7 +480,9 @@ export async function serviceCreateConveyorTimeEntryForAppUser(
     entryMode: input.entryMode,
     entryOrigin: 'UNASSIGNED_EXCEPTION',
     exceptionJustification: exceptionResolved.legacyText,
-    markAsDone: input.markAsDone,
+    sessionCompletionPct: input.sessionCompletionPct,
+      metadataJson: input.sessionCompletionPct != null ? { progressOrigin: 'COLLABORATOR' } : null,
+      markAsDone: input.markAsDone,
     sequence: seq,
     outOfSequenceJustificationId: input.outOfSequenceJustificationId,
     outOfSequenceJustificationComplement: input.outOfSequenceJustificationComplement,
@@ -1183,8 +1190,10 @@ export async function serviceDeleteConveyorTimeEntryAsAppUser(
     conveyorNodeId: string
     timeEntryId: string
     reason?: string
+    expectedUpdatedAt?: string
+    activityDecision?: { action?: 'KEEP_COMPLETED' | 'REOPEN'; expectedCompletedAt?: string | null }
   },
-): Promise<{ deleted: true; id: string }> {
+): Promise<{ deleted: true; id: string; activityReopened?: boolean }> {
   await assertNodeIsStepForConveyor(pool, input.conveyorId, input.conveyorNodeId)
   const entry = await findConveyorTimeEntryById(pool, input.timeEntryId)
   if (
@@ -1210,8 +1219,16 @@ export async function serviceDeleteConveyorTimeEntryAsAppUser(
     )
   }
 
+  if (input.activityDecision && !hasDeleteAny) {
+    throw new AppError('Sem permissão para remover este apontamento pela gestão.', 403, ErrorCodes.FORBIDDEN)
+  }
+  if (input.activityDecision?.action === 'REOPEN' && !(await appUserHasPermission(pool, input.appUserId, 'conveyors.create'))) {
+    throw new AppError('Sem permissão para reabrir esta atividade.', 403, ErrorCodes.FORBIDDEN)
+  }
+
   const managerial = hasDeleteAny || !isOwner
   if (managerial) {
+    const expected = input.expectedUpdatedAt === undefined ? undefined : parseExpectedUpdatedAt(input.expectedUpdatedAt)
     const reason = (input.reason ?? '').trim()
     if (!reason) {
       throw new AppError(
@@ -1221,15 +1238,46 @@ export async function serviceDeleteConveyorTimeEntryAsAppUser(
       )
     }
     const client = await pool.connect()
+    let activityReopened = false
     try {
       await client.query('BEGIN')
+      const locked = await lockConveyorAndStepForUpdate(client, input.conveyorId, input.conveyorNodeId)
+      const decision = input.activityDecision
+      if (decision) {
+        if (locked.step.operational_status === 'COMPLETED') {
+          if (!decision.action) {
+            throw new AppError('A atividade está concluída. Atualize a consulta e escolha se deseja mantê-la concluída ou reabri-la.', 409, ErrorCodes.CONFLICT)
+          }
+          const expectedCompletedAt = decision.expectedCompletedAt == null ? decision.expectedCompletedAt : new Date(decision.expectedCompletedAt).toISOString()
+          if (expectedCompletedAt !== locked.step.operational_completed_at) {
+            throw new AppError('A conclusão da atividade foi alterada. Atualize a consulta e tente novamente.', 409, ErrorCodes.CONFLICT)
+          }
+          if (decision.action === 'REOPEN' && ['FINALIZADA', 'CANCELADA'].includes(locked.conveyor.operational_status)) {
+            throw new AppError('Não é possível reabrir uma atividade de esteira finalizada ou cancelada por esta operação.', 422, ErrorCodes.VALIDATION_ERROR)
+          }
+        } else if (decision.action) {
+          throw new AppError('A situação da atividade mudou. Atualize a consulta e tente novamente.', 409, ErrorCodes.CONFLICT)
+        }
+      }
       const removed = await softDeleteConveyorTimeEntry(client, {
         id: input.timeEntryId,
         conveyorId: input.conveyorId,
         conveyorNodeId: input.conveyorNodeId,
+        expectedUpdatedAt: expected,
       })
       if (!removed) {
+        if (expected) throw new AppError('O apontamento foi alterado ou removido por outro usuário. Atualize a tela e tente novamente.', 409, ErrorCodes.CONFLICT)
         throw new AppError('Apontamento não encontrado.', 404, ErrorCodes.NOT_FOUND)
+      }
+      if (decision?.action === 'REOPEN') {
+        await reopenConveyorStepOnClient(client, {
+          conveyorId: input.conveyorId,
+          stepNodeId: input.conveyorNodeId,
+          actorAppUserId: input.appUserId,
+          note: reason,
+          removedTimeEntryId: input.timeEntryId,
+        }, locked.step)
+        activityReopened = true
       }
       await insertAdminAuditEvent(client, {
         eventType: 'time_entry_deleted_by_manager',
@@ -1251,7 +1299,7 @@ export async function serviceDeleteConveyorTimeEntryAsAppUser(
     } finally {
       client.release()
     }
-    return { deleted: true, id: input.timeEntryId }
+    return { deleted: true, id: input.timeEntryId, ...(input.activityDecision ? { activityReopened } : {}) }
   }
 
   return serviceDeleteConveyorTimeEntry(

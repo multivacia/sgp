@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { PageCanvas } from '../../components/ui/PageCanvas'
 import type {
@@ -12,12 +12,15 @@ import {
 import { isBlockingSeverity, reportClientError } from '../../lib/errors'
 import { useSgpErrorSurface } from '../../lib/errors/SgpErrorPresentation'
 import { useRegisterTransientContext } from '../../lib/shell/transient-context'
-import { fetchConveyorProgress } from '../../services/conveyor-progress/conveyorProgressApiService'
+import { fetchProductionOverview, exportProductionOverview } from '../../services/conveyor-progress/productionOverviewApiService'
+import type { PendingReport } from '../../services/production-pending/productionPendingApiService'
+import { ProductionPendingView } from '../production-pending/ProductionPendingView'
 import { getCollaboratorsService } from '../../services/collaborators/collaboratorsServiceFactory'
 import {
   ConveyorProgressFilters,
   EMPTY_CONVEYOR_PROGRESS_FILTERS,
   filtersToApiParams,
+  validateOverviewFilters,
   type ConveyorProgressFiltersState,
 } from './ConveyorProgressFilters'
 import { ConveyorProgressPrintView } from './ConveyorProgressPrintView'
@@ -56,7 +59,11 @@ const EMPTY_AGGREGATE_TIME_EFFICIENCY: AggregateTimeEfficiency = {
 }
 
 export function ConveyorProgressPage() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  const [view, setView] = useState<'progress' | 'pending'>(() => new URLSearchParams(search).get('visao') === 'pendencias' ? 'pending' : 'progress')
+  useEffect(() => {
+    setView(new URLSearchParams(search).get('visao') === 'pendencias' ? 'pending' : 'progress')
+  }, [search])
   const { presentBlocking } = useSgpErrorSurface()
 
   const [filters, setFilters] = useState<ConveyorProgressFiltersState>(
@@ -65,6 +72,13 @@ export function ConveyorProgressPage() {
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [debouncedFilters, setDebouncedFilters] = useState(filters)
   const [items, setItems] = useState<ConveyorProgressItem[]>([])
+  const [pending, setPending] = useState<PendingReport | null>(null)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
+  const [loadedFilters, setLoadedFilters] = useState<ConveyorProgressFiltersState | null>(null)
+  const requestId = useRef(0)
+  const filterError = validateOverviewFilters(filters)
+  const stale = loadedFilters !== filters
   const [summaryTimeEfficiency, setSummaryTimeEfficiency] = useState<AggregateTimeEfficiency>(
     EMPTY_AGGREGATE_TIME_EFFICIENCY,
   )
@@ -125,10 +139,18 @@ export function ConveyorProgressPage() {
   }, [])
 
   const loadData = useCallback(async () => {
+    const id = ++requestId.current
+    const invalid = validateOverviewFilters(debouncedFilters)
+    if (invalid) { setLoading(false); setLoadedFilters(null); return }
     setLoading(true)
     setLoadError(null)
+    setExportError(null)
     try {
-      const data = await fetchConveyorProgress(filtersToApiParams(debouncedFilters))
+      const report = await fetchProductionOverview(filtersToApiParams(debouncedFilters))
+      if (id !== requestId.current) return
+      const data = report.progress
+      setPending(report.pending)
+      setLoadedFilters(debouncedFilters)
       setItems(data.items)
       setSummaryTimeEfficiency(data.summary.timeEfficiency)
       setSelectedIds((prev) => {
@@ -139,12 +161,15 @@ export function ConveyorProgressPage() {
         return next
       })
     } catch (err) {
+      if (id !== requestId.current) return
+      setLoadedFilters(null)
       const n = reportClientError(err, {
         module: 'conveyor_progress',
         action: 'load',
         route: pathname,
       })
       if (isBlockingSeverity(n.severity)) {
+        setLoadError(LOAD_BLOCKING_MESSAGE)
         presentBlocking({
           ...n,
           modalTitle: LOAD_BLOCKING_TITLE,
@@ -154,12 +179,13 @@ export function ConveyorProgressPage() {
       }
       setLoadError(n.userMessage)
     } finally {
-      setLoading(false)
+      if (id === requestId.current) setLoading(false)
     }
   }, [debouncedFilters, pathname, presentBlocking])
 
   useEffect(() => {
     void loadData()
+    return () => { requestId.current += 1 }
   }, [loadData])
 
   const summary = useMemo(
@@ -198,8 +224,16 @@ export function ConveyorProgressPage() {
   }, [])
 
   const handleGeneratePdf = () => {
-    if (selectedItems.length === 0) return
+    if (selectedItems.length === 0 || stale || loading || filterError) return
     requestPrint(selectedItems, filters, pdfOrientation)
+  }
+
+  async function handleExportExcel() {
+    if (stale || loading || filterError || !pending || exporting || !loadedFilters) return
+    setExporting(true); setExportError(null)
+    try { await exportProductionOverview(filtersToApiParams(loadedFilters)) }
+    catch (err) { setExportError(err instanceof Error ? err.message : 'Não foi possível exportar o Excel.') }
+    finally { setExporting(false) }
   }
 
   const handlePrintActivity = useCallback(
@@ -220,8 +254,7 @@ export function ConveyorProgressPage() {
       <header className="space-y-2">
         <h1 className="sgp-page-title">Evolução das Esteiras</h1>
         <p className="max-w-4xl text-sm text-slate-400">
-          Acompanhe o progresso previsto x realizado de esteiras, tarefas, setores, atividades e
-          apontamentos.
+          Acompanhe a evolução e a carga pendente de produção das esteiras.
         </p>
       </header>
 
@@ -233,16 +266,25 @@ export function ConveyorProgressPage() {
         advancedOpen={advancedOpen}
         onToggleAdvanced={() => setAdvancedOpen((v) => !v)}
         onGeneratePdf={handleGeneratePdf}
-        pdfDisabled={selectedIds.size === 0}
+        pdfDisabled={selectedIds.size === 0 || stale || loading || !!filterError || view !== 'progress'}
         pdfLoading={isPrinting}
         pdfOrientation={pdfOrientation}
         onPdfOrientationChange={setPdfOrientation}
-        selectionHint={printError ?? selectionHint}
+        selectionHint={view === 'progress' ? printError ?? selectionHint : undefined}
+        onExportExcel={() => void handleExportExcel()}
+        excelDisabled={stale || loading || !!filterError || !pending || !!loadError}
+        exporting={exporting}
+        filterError={filterError}
       />
 
-      {loading ? (
+      {exportError ? <p role="alert" className="text-sm text-rose-300">{exportError}</p> : null}
+      <div role="tablist" aria-label="Visões de produção" className="flex flex-wrap gap-2">
+        <button type="button" role="tab" aria-selected={view === 'progress'} className={view === 'progress' ? 'sgp-cta-primary' : 'sgp-cta-secondary'} onClick={() => setView('progress')}>Evolução das Esteiras</button>
+        <button type="button" role="tab" aria-selected={view === 'pending'} className={view === 'pending' ? 'sgp-cta-primary' : 'sgp-cta-secondary'} onClick={() => setView('pending')}>Pendências de Produção</button>
+      </div>
+      {filterError ? null : loading || (stale && !loadError) ? (
         <div className="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center text-sm text-slate-500 shadow-sm">
-          Carregando evolução das esteiras…
+          Carregando evolução e pendências…
         </div>
       ) : loadError ? (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-6 py-8 text-center shadow-sm">
@@ -255,12 +297,18 @@ export function ConveyorProgressPage() {
             Tentar novamente
           </button>
         </div>
+      ) : view === 'pending' && pending ? (
+        <section role="tabpanel" aria-label="Pendências de Produção" className="space-y-4">
+          <p className="text-xs text-slate-400">Saldo acumulado das atividades abertas, sem compensar excedentes de outras atividades. O período dos apontamentos não altera este saldo.</p>
+          <ProductionPendingView key={pending.generatedAt} report={pending} />
+        </section>
       ) : items.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center text-sm text-slate-500 shadow-sm">
           Nenhuma esteira encontrada com os filtros atuais.
         </div>
       ) : (
         <div className="space-y-4">
+          <p className="text-xs text-slate-400">O saldo da evolução é calculado sobre o recorte dos apontamentos; a carga faltante acumulada está na aba Pendências de Produção.</p>
           <ConveyorProgressSummary summary={summary} />
           <ConveyorProgressTable
             items={items}

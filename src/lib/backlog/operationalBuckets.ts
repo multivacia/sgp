@@ -2,6 +2,8 @@
  * Categorias do Painel Operacional de Esteiras — uma por esteira (sem duplicar linhas).
  */
 
+import { operationalDateOf } from '../../domain/operational/workDate'
+
 export type OperationalBucket =
   | 'em_elaboracao'
   | 'aguardando_planejamento'
@@ -33,6 +35,7 @@ export type OperationalStatusUi =
 export type RowForOperationalBucket = {
   status: OperationalStatusUi
   estimatedDeadline?: string | null
+  plannedEndDate?: string | null
 }
 
 function startOfLocalDay(d: Date): Date {
@@ -60,10 +63,13 @@ export function parseFlexibleDeadlineToDate(
 }
 
 export function isEsteiraOverdueVersusToday(
-  row: Pick<RowForOperationalBucket, 'status' | 'estimatedDeadline'>,
+  row: Pick<RowForOperationalBucket, 'status' | 'estimatedDeadline' | 'plannedEndDate'>,
   now: Date = new Date(),
 ): boolean {
   if (row.status === 'finalizada' || row.status === 'cancelada') return false
+  if (row.plannedEndDate !== undefined) {
+    return !!row.plannedEndDate && row.plannedEndDate < operationalDateOf(now)
+  }
   const dl = parseFlexibleDeadlineToDate(row.estimatedDeadline ?? undefined)
   if (dl === null) return false
   const today = startOfLocalDay(now)

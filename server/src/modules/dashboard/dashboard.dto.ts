@@ -7,6 +7,7 @@ export type ConveyorRowForBucket = {
   code: string | null
   operational_status: string
   estimated_deadline: string | null
+  planned_end_date?: string | null
 }
 
 export type OperationalDashboardDto = {

@@ -55,7 +55,7 @@ export type ShellNavItem = {
   /**
    * Pill "Novo" temporária ao lado do label no sidebar.
    * Remover quando o critério de produto for atendido (ex.: N semanas em produção
-   * ou aposentadoria do Planejamento antigo) — sem expiração automática.
+   * ou consolidação da Gestão de Apontamentos) — sem expiração automática.
    */
   showNovoBadge?: boolean
 }
@@ -84,6 +84,14 @@ export const GESTAO_NAV_ITEMS: ShellNavItem[] = [
     anyOfPermissions: ['dashboard.view_operational', 'dashboard.view_executive'],
   },
   {
+    to: '/app/dashboard-novo',
+    label: 'Dashboard',
+    section: 'gestao',
+    navGroup: 'gestao',
+    anyOfPermissions: ['dashboard.view_operational', 'dashboard.view_executive'],
+    showNovoBadge: true,
+  },
+  {
     to: '/app/planejamento-semanal',
     label: 'Planejamento',
     section: 'gestao',
@@ -96,6 +104,13 @@ export const GESTAO_NAV_ITEMS: ShellNavItem[] = [
     section: 'gestao',
     navGroup: 'gestao',
     permission: 'conveyors.create',
+  },
+  {
+    to: '/app/gestao/apontamentos',
+    label: 'Gestão de Apontamentos',
+    section: 'gestao',
+    navGroup: 'gestao',
+    anyOfPermissions: ['time_entries.edit_any', 'time_entries.delete_any'],
     showNovoBadge: true,
   },
   {

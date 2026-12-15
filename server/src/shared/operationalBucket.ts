@@ -3,6 +3,8 @@
  * Usado no servidor para ordenação de “Minhas atividades”.
  */
 
+import { operationalDateOf } from './operationalWorkDate.js'
+
 export type OperationalBucket =
   | 'em_elaboracao'
   | 'aguardando_planejamento'
@@ -46,10 +48,13 @@ export function parseFlexibleDeadlineToDate(
 }
 
 function isEsteiraOverdueVersusToday(
-  row: Pick<{ status: OperationalStatusUi; estimatedDeadline?: string | null }, 'status' | 'estimatedDeadline'>,
+  row: { status: OperationalStatusUi; estimatedDeadline?: string | null; plannedEndDate?: string | null },
   now: Date = new Date(),
 ): boolean {
   if (row.status === 'finalizada' || row.status === 'cancelada') return false
+  if (row.plannedEndDate !== undefined) {
+    return !!row.plannedEndDate && row.plannedEndDate < operationalDateOf(now)
+  }
   const dl = parseFlexibleDeadlineToDate(row.estimatedDeadline ?? undefined)
   if (dl === null) return false
   const today = startOfLocalDay(now)
@@ -84,9 +89,10 @@ export function getOperationalBucketForConveyor(
   operationalStatus: string,
   estimatedDeadline: string | null | undefined,
   now: Date = new Date(),
+  plannedEndDate?: string | null,
 ): OperationalBucket {
   const status = mapDbStatusToUi(operationalStatus)
-  const row = { status, estimatedDeadline }
+  const row = { status, estimatedDeadline, plannedEndDate }
   if (status === 'finalizada') return 'finalizadas'
   if (status === 'cancelada') return 'canceladas'
   if (isEsteiraOverdueVersusToday(row, now)) return 'em_atraso'

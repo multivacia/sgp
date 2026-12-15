@@ -117,6 +117,7 @@ export async function postConveyorStepTimeEntry(
     outOfSequenceJustificationComplement: body.outOfSequenceJustificationComplement,
     voluntaryJustificationId: body.voluntaryJustificationId,
     voluntaryJustificationComplement: body.voluntaryJustificationComplement,
+    sessionCompletionPct: body.sessionCompletionPct,
     markAsDone: body.markAsDone,
   })
   res.status(201).json(ok(created))

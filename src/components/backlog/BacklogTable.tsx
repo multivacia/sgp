@@ -1,8 +1,10 @@
 import { useCallback, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { ApiError } from '../../lib/api/apiErrors'
 import { useAuth } from '../../lib/use-auth'
 import type { BacklogRow } from '../../mocks/backlog'
+import { formatIsoDateBr } from '../../domain/operational/workDate'
+import { resolveBacklogRowPlannedDates } from '../../lib/backlog/backlogPlannedPeriod'
 import {
   deleteConveyor,
   postConveyorArchive,
@@ -134,6 +136,7 @@ export function BacklogTable({
   onArchiveError,
 }: Props) {
   const navigate = useNavigate()
+  const location = useLocation()
   const { can } = useAuth()
   const canEditEsteira = can('conveyors.create')
   const canEditStatus = can('conveyors.edit_status')
@@ -199,8 +202,8 @@ export function BacklogTable({
               SHOW_BACKLOG_ORIGIN_COLUMN ||
               SHOW_BACKLOG_ACTIVITIES_COLUMN ||
               SHOW_BACKLOG_ARGOS_COLUMN
-                ? 'min-w-[980px]'
-                : 'min-w-[720px]'
+                ? 'min-w-[1240px]'
+                : 'min-w-[980px]'
             }`}
           >
             <thead>
@@ -238,7 +241,13 @@ export function BacklogTable({
                   </th>
                 ) : null}
                 <th className="whitespace-nowrap px-4 py-4 font-heading text-[11px] font-bold uppercase tracking-[0.12em]">
-                  Entrada
+                  Início previsto
+                </th>
+                <th className="whitespace-nowrap px-4 py-4 font-heading text-[11px] font-bold uppercase tracking-[0.12em]">
+                  Fim previsto
+                </th>
+                <th className="whitespace-nowrap px-4 py-4 font-heading text-[11px] font-bold uppercase tracking-[0.12em]">
+                  Data Cadastramento
                 </th>
                 <th className="whitespace-nowrap px-4 py-4 font-heading text-[11px] font-bold uppercase tracking-[0.12em]">
                   Ações
@@ -247,12 +256,14 @@ export function BacklogTable({
             </thead>
             <tbody>
               {rows.map((row, i) => {
+                const { start, end } = resolveBacklogRowPlannedDates(row)
                 const menuItems: SgpContextActionsMenuItemDef[] = []
                 if (row.esteiraId) {
                   menuItems.push({
                     label: 'Consultar',
                     onClick: () => {
-                      navigate(`/app/esteiras/${row.esteiraId}`)
+                      const query = new URLSearchParams({ backlogQuery: location.search.slice(1) })
+                      navigate(`/app/esteiras/${row.esteiraId}?${query.toString()}`)
                     },
                   })
                   if (canEditEsteira) {
@@ -321,6 +332,12 @@ export function BacklogTable({
                         <ArgosCell row={row} />
                       </td>
                     ) : null}
+                    <td className="whitespace-nowrap px-4 py-3.5 align-middle text-xs font-medium tabular-nums text-slate-300">
+                      {start ? formatIsoDateBr(start) : '—'}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3.5 align-middle text-xs font-medium tabular-nums text-slate-300">
+                      {end ? formatIsoDateBr(end) : '—'}
+                    </td>
                     <td className="whitespace-nowrap px-4 py-3.5 align-middle text-xs font-medium text-slate-500">
                       {formatWhen(row.enteredAt)}
                     </td>

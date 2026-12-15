@@ -4,6 +4,10 @@ import {
   displayUsuarioObservacoes,
   extractWizardTempoTotalPrevistoMin,
   parseWizardExtrasFromPersisted,
+  validateWizardPlannedDates,
+  validateWizardBasicData,
+  matchesWizardPlannedDateFilters,
+  matchesPlannedDateFilters,
   parseWizardPrazoForDisplay,
   stripWizardPlanningFromObservacoes,
 } from './conveyorBasicDataExtras'
@@ -92,5 +96,81 @@ describe('conveyorBasicDataExtras', () => {
     expect(stripWizardPlanningFromObservacoes(raw)).toBe('Pedido urgente')
     expect(displayUsuarioObservacoes(raw)).toBe('Pedido urgente')
     expect(extractWizardTempoTotalPrevistoMin(raw)).toBe(90)
+  })
+})
+
+
+describe('matchesWizardPlannedDateFilters', () => {
+  const prazo = 'Início previsto: 2026-12-07T00:00:01 · Fim previsto: 2026-12-15T23:59:59'
+  it('inclui limites de data e aplica os filtros independentemente', () => {
+    expect(matchesWizardPlannedDateFilters(prazo, '2026-12-07', '2026-12-15')).toBe(true)
+    expect(matchesWizardPlannedDateFilters(prazo, '2026-12-08', '')).toBe(false)
+    expect(matchesWizardPlannedDateFilters(prazo, '', '2026-12-14')).toBe(false)
+    expect(matchesWizardPlannedDateFilters(prazo, '2026-12-07', '')).toBe(true)
+    expect(matchesWizardPlannedDateFilters(prazo, '', '2026-12-15')).toBe(true)
+    expect(matchesWizardPlannedDateFilters(prazo, '2026-12-16', '2026-12-15')).toBe(false)
+  })
+  it('não desloca datas civis por fuso e aceita prazo legado apenas como fim', () => {
+    expect(matchesWizardPlannedDateFilters('2026-12-15T00:00:00.000Z', '', '2026-12-14')).toBe(false)
+    expect(matchesWizardPlannedDateFilters('15/12/2026', '', '2026-12-15')).toBe(true)
+    expect(matchesWizardPlannedDateFilters('2026-12-15', '2026-12-01', '')).toBe(false)
+  })
+  it('não confunde início com fim, nem datas inválidas com datas reais', () => {
+    expect(matchesWizardPlannedDateFilters('Início previsto: 2026-12-07', '', '2026-12-15')).toBe(false)
+    expect(matchesWizardPlannedDateFilters('Fim previsto: 2026-02-30', '', '2026-03-05')).toBe(false)
+    expect(matchesWizardPlannedDateFilters(null, '', '')).toBe(true)
+    expect(matchesWizardPlannedDateFilters(null, '2026-12-01', '')).toBe(false)
+    expect(matchesWizardPlannedDateFilters('15 dias', '', '2026-12-15')).toBe(false)
+  })
+})
+
+
+describe('datas previstas estruturadas', () => {
+  it('aplica limites inclusivos e mantém linhas sem data quando não há filtro', () => {
+    expect(matchesPlannedDateFilters('2026-12-07', '2026-12-15', '2026-12-07', '2026-12-15')).toBe(true)
+    expect(matchesPlannedDateFilters(null, '2026-12-15', '2026-12-07', '')).toBe(false)
+    expect(matchesPlannedDateFilters('2026-12-07', null, '', '2026-12-15')).toBe(false)
+    expect(matchesPlannedDateFilters(null, null, '', '')).toBe(true)
+    expect(matchesPlannedDateFilters('2026-12-07', '2026-12-15', '2026-12-16', '2026-12-15')).toBe(false)
+  })
+  it('prefere as colunas nativas e preserva o prazo legado inválido', () => {
+    expect(parseWizardPrazoForDisplay('texto anterior', '2026-12-07', '2026-12-15')).toEqual({
+      inicioPrevisto: '07/12/2026', fimPrevisto: '15/12/2026', prazoLegado: null,
+    })
+    expect(parseWizardPrazoForDisplay('15 dias', null, null)).toEqual({
+      inicioPrevisto: null, fimPrevisto: null, prazoLegado: '15 dias',
+    })
+  })
+})
+
+
+describe('datas previstas obrigatórias', () => {
+  it.each([
+    ['', '2026-12-15'], ['2026-12-07', ''], ['2026-02-30','2026-03-01'], ['2026-12-16','2026-12-15'],
+  ])('rejeita %s a %s', (inicioPrevisto, fimPrevisto) => {
+    expect(validateWizardPlannedDates({ inicioPrevisto, fimPrevisto })).not.toBeNull()
+  })
+  it('aceita mesmo dia e recupera datas nativas na alteração', () => {
+    const extras = parseWizardExtrasFromPersisted(baseDados, '2026-12-15', '2026-12-15')
+    expect(validateWizardPlannedDates(extras)).toBeNull()
+    expect(extras).toEqual({ inicioPrevisto:'2026-12-15', fimPrevisto:'2026-12-15' })
+    expect(parseWizardExtrasFromPersisted({ ...baseDados, prazoEstimado:'15/12/2026' })).toEqual({ inicioPrevisto:'', fimPrevisto:'2026-12-15' })
+  })
+  it('não restaura o prazo anterior se os campos forem apagados', () => {
+    expect(buildDadosParaApi({ ...baseDados, prazoEstimado:'2026-12-15' }, { inicioPrevisto:'', fimPrevisto:'' }).prazoEstimado).toBe('')
+  })
+})
+
+
+describe('ordem das mensagens dos dados básicos', () => {
+  const empty = { inicioPrevisto:'', fimPrevisto:'' }
+  it('retorna somente o primeiro campo inválido na ordem visual', () => {
+    expect(validateWizardBasicData('   ', empty)).toBe('Informe o nome da esteira.')
+    expect(validateWizardBasicData('OS 123', empty)).toBe('Informe a data de início previsto da esteira.')
+    expect(validateWizardBasicData('OS 123', { ...empty, inicioPrevisto:'2026-02-30' })).toBe('Informe uma data de início previsto válida.')
+    expect(validateWizardBasicData('OS 123', { ...empty, inicioPrevisto:'2026-12-14' })).toBe('Informe a data de fim previsto da esteira.')
+    expect(validateWizardBasicData('OS 123', { inicioPrevisto:'2026-12-14', fimPrevisto:'2026-02-30' })).toBe('Informe uma data de fim previsto válida.')
+    expect(validateWizardBasicData('OS 123', { inicioPrevisto:'2026-12-14', fimPrevisto:'2026-12-13' })).toBe('O início previsto não pode ser posterior ao fim previsto.')
+    expect(validateWizardBasicData('OS 123', { inicioPrevisto:'2026-12-14', fimPrevisto:'2026-12-14' })).toBeNull()
   })
 })

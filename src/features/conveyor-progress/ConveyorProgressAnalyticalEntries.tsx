@@ -13,7 +13,7 @@ export function ConveyorProgressAnalyticalEntries({ entries, indentLevel }: Prop
     return (
       <tr className="border-b border-slate-100 bg-slate-50/50">
         <td
-          colSpan={8}
+          colSpan={11}
           className="px-3 py-2 text-xs text-slate-500"
           style={{ paddingLeft: `${indentLevel * 1.25 + 2.5}rem` }}
         >
@@ -27,7 +27,7 @@ export function ConveyorProgressAnalyticalEntries({ entries, indentLevel }: Prop
     <>
       <tr className="border-b border-slate-100 bg-slate-50/80">
         <td
-          colSpan={8}
+          colSpan={11}
           className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500"
           style={{ paddingLeft: `${indentLevel * 1.25 + 2.5}rem` }}
         >
@@ -80,6 +80,8 @@ function AnalyticalEntryRow({
         ) : null}
       </td>
       <td className="px-3 py-2 text-slate-400">—</td>
+      <td className="px-3 py-2" />
+      <td className="px-3 py-2" />
       <td className="px-3 py-2 text-slate-400">—</td>
       <td className="px-3 py-2">
         <RealizedCell minutes={entry.durationMinutes} />
@@ -87,6 +89,7 @@ function AnalyticalEntryRow({
       <td className="px-3 py-2 text-slate-400">—</td>
       <td className="px-3 py-2 text-slate-400">—</td>
       <td className="px-3 py-2 text-slate-400">—</td>
+      <td className="px-3 py-2" />
       <td className="px-3 py-2" />
     </tr>
   )

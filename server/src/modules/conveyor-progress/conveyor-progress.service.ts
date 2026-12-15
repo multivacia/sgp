@@ -69,7 +69,7 @@ function collectActivitiesFromTasks(tasks: readonly TaskProgressItemDto[]): Acti
   return tasks.flatMap((task) => collectActivitiesFromSectors(task.sectors))
 }
 
-function buildProgressTree(
+export function buildProgressTree(
   conveyors: Awaited<ReturnType<typeof listConveyorsForProgress>>,
   steps: Awaited<ReturnType<typeof listStepHierarchyForConveyors>>,
   timeEntries: Awaited<ReturnType<typeof listTimeEntriesForConveyors>>,
@@ -251,6 +251,8 @@ function buildProgressTree(
       conveyorCode: conveyor.code,
       conveyorName: conveyor.name,
       operationalStatus: conveyor.operational_status,
+      plannedStartDate: conveyor.planned_start_date ?? null,
+      plannedEndDate: conveyor.planned_end_date ?? null,
       ...metricsFromTotals(planned, realized),
       timeEfficiency: consolidateWeightedTimeEfficiency(
         activities.map(buildActivityEfficiencyInput),
@@ -263,6 +265,7 @@ function buildProgressTree(
 export async function serviceConveyorProgress(
   pool: pg.Pool,
   query: ConveyorProgressQuery,
+  scopedConveyors?: Awaited<ReturnType<typeof listConveyorsForProgress>>,
 ): Promise<ConveyorProgressResponseDto> {
   const emptySummary = {
     timeEfficiency: consolidateWeightedTimeEfficiency([]),
@@ -275,7 +278,7 @@ export async function serviceConveyorProgress(
     collaboratorId: query.collaboratorId,
   }
 
-  let conveyors = await listConveyorsForProgress(pool, filters)
+  let conveyors = scopedConveyors ?? await listConveyorsForProgress(pool, filters)
   if (conveyors.length === 0) {
     return { items: [], summary: emptySummary }
   }

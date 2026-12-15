@@ -30,6 +30,10 @@ function eventLabel(t: AdminAuditEventType): string {
     admin_user_collaborator_linked: 'Colaborador vinculado',
     admin_user_collaborator_unlinked: 'Colaborador desvinculado',
     role_permissions_updated: 'Permissões do papel atualizadas',
+    time_entry_created_on_behalf: 'Apontamento registrado pelo gestor',
+    time_entry_edited_by_manager: 'Apontamento corrigido pelo gestor',
+    time_entry_deleted_by_manager: 'Apontamento removido pelo gestor',
+    database_restored: 'Banco restaurado',
   }
   return map[t] ?? t
 }

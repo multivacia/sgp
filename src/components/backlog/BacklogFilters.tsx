@@ -1,5 +1,4 @@
 import { COLABS_PAGE_SIZE_OPTIONS } from '../../lib/admin/collaboratorsListUrlState'
-import { backlogFiltersSituationLine } from '../../lib/backlog/backlogCopy'
 import type { BacklogSituationFilterValue } from '../../lib/backlog/backlogUrlParams'
 
 type Props = {
@@ -13,6 +12,12 @@ type Props = {
   onResponsibleChange: (v: string) => void
   /** Quando vazio, só “Todos” (ex.: lista ainda sem responsáveis). */
   responsibleOptions: string[]
+  plannedStartFrom: string
+  onPlannedStartFromChange: (v: string) => void
+  plannedEndTo: string
+  onPlannedEndToChange: (v: string) => void
+  onResetPlannedPeriod: () => void
+  onClearFilters: () => void
   pageSize: number
   onPageSizeChange: (size: number) => void
 }
@@ -27,6 +32,12 @@ export function BacklogFilters({
   responsibleFilter,
   onResponsibleChange,
   responsibleOptions,
+  plannedStartFrom,
+  onPlannedStartFromChange,
+  plannedEndTo,
+  onPlannedEndToChange,
+  onResetPlannedPeriod,
+  onClearFilters,
   pageSize,
   onPageSizeChange,
 }: Props) {
@@ -133,6 +144,48 @@ export function BacklogFilters({
           </select>
         </div>
 
+        <div className="w-full min-w-[160px] md:w-auto">
+          <label htmlFor="backlog-planned-start" className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            Início previsto (a partir de)
+          </label>
+          <input
+            id="backlog-planned-start"
+            type="date"
+            value={plannedStartFrom}
+            onChange={(e) => onPlannedStartFromChange(e.target.value)}
+            className="sgp-input-app w-full rounded-lg px-3 py-2 text-sm"
+          />
+        </div>
+
+        <div className="w-full min-w-[160px] md:w-auto">
+          <label htmlFor="backlog-planned-end" className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            Fim previsto (até)
+          </label>
+          <input
+            id="backlog-planned-end"
+            type="date"
+            value={plannedEndTo}
+            onChange={(e) => onPlannedEndToChange(e.target.value)}
+            className="sgp-input-app w-full rounded-lg px-3 py-2 text-sm"
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={onResetPlannedPeriod}
+          className="sgp-cta-secondary whitespace-nowrap !px-3 !py-2 text-sm"
+        >
+          Mês atual
+        </button>
+
+        <button
+          type="button"
+          onClick={onClearFilters}
+          className="sgp-cta-secondary whitespace-nowrap !px-3 !py-2 text-sm"
+        >
+          Limpar filtros
+        </button>
+
         <label className="flex min-w-[9rem] flex-col gap-1 text-xs">
           <span className="font-semibold uppercase tracking-wider text-slate-500">
             Por página
@@ -150,20 +203,12 @@ export function BacklogFilters({
           </select>
         </label>
 
-        <div className="flex w-full md:ml-auto md:w-auto">
-          <button
-            type="button"
-            disabled
-            title="Funcionalidade em desenvolvimento"
-            className="w-full cursor-not-allowed rounded-lg border border-white/10 bg-white/[0.03] px-4 py-2 text-sm font-semibold text-slate-500 shadow-sm md:w-auto"
-          >
-            Mais filtros (em breve)
-          </button>
-        </div>
       </div>
-      <p className="mt-2 max-w-3xl text-[11px] leading-snug text-slate-500">
-        {backlogFiltersSituationLine(statusFilter)}
-      </p>
+      {plannedStartFrom && plannedEndTo && plannedStartFrom > plannedEndTo ? (
+        <p role="alert" className="mt-2 text-sm text-rose-300">
+          O início previsto do filtro não pode ser posterior ao fim previsto.
+        </p>
+      ) : null}
     </>
   )
 }

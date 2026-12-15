@@ -67,6 +67,8 @@ export type ConveyorStepTimeEntryCreated = TimeEntryDelegationClient & {
 
 export type PostConveyorStepTimeEntryBody = {
   minutes: number
+  /** Evolução acumulada declarada da atividade, não consumo de horas. */
+  sessionCompletionPct?: number | null
   executedQuantity?: number | null
   notes?: string | null
   /** Alias aceite pelo backend (mapeia para `notes`). */

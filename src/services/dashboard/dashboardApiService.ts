@@ -33,3 +33,27 @@ export async function fetchExecutiveDashboard(
     `${BASE}/dashboard/executive?${periodQuery(range)}`,
   )
 }
+
+export type DashboardOperationalDrillScope = Exclude<import('../../domain/dashboard/dashboard.types').OperationalBucketKey, 'em_execucao'> | 'a_iniciar' | 'em_andamento'
+export type DashboardDrillScope = DashboardOperationalDrillScope | 'ativas'
+
+export function fetchDashboardOperationalDrillSummary(): Promise<{ counts: Record<DashboardOperationalDrillScope, number>; generatedAt: string }> {
+  return requestJson('GET', BASE + '/dashboard/operational/drill-summary')
+}
+export type DashboardDrillPage = {
+  total: number
+  offset: number
+  items: import('../../domain/conveyor-progress/conveyorProgress.types').ConveyorProgressItem[]
+}
+
+export function fetchDashboardDrillDown(
+  view: 'operational' | 'executive',
+  range: DashboardDateRange,
+  scope: DashboardDrillScope,
+  offset: number,
+): Promise<DashboardDrillPage> {
+  const q = new URLSearchParams(periodQuery(range))
+  q.set('scope', scope)
+  q.set('offset', String(offset))
+  return requestJson<DashboardDrillPage>('GET', BASE + '/dashboard/' + view + '/drill-down?' + q.toString())
+}

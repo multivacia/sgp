@@ -105,6 +105,8 @@ export async function serviceOperationalDashboard(
     const b = getOperationalBucketForConveyor(
       c.operational_status,
       c.estimated_deadline,
+      undefined,
+      c.planned_end_date,
     )
     conveyorsByBucket[b]++
   }
@@ -112,7 +114,7 @@ export async function serviceOperationalDashboard(
   const overdueHighlight = conveyors
     .filter(
       (c) =>
-        getOperationalBucketForConveyor(c.operational_status, c.estimated_deadline) ===
+        getOperationalBucketForConveyor(c.operational_status, c.estimated_deadline, undefined, c.planned_end_date) ===
         'em_atraso',
     )
     .slice(0, 12)
@@ -212,7 +214,7 @@ export async function serviceExecutiveDashboard(
   let overdue = 0
   for (const c of rows) {
     if (
-      getOperationalBucketForConveyor(c.operational_status, c.estimated_deadline) ===
+      getOperationalBucketForConveyor(c.operational_status, c.estimated_deadline, undefined, c.planned_end_date) ===
       'em_atraso'
     ) {
       overdue++
@@ -225,7 +227,7 @@ export async function serviceExecutiveDashboard(
   const topOverdue = rows
     .filter(
       (c) =>
-        getOperationalBucketForConveyor(c.operational_status, c.estimated_deadline) ===
+        getOperationalBucketForConveyor(c.operational_status, c.estimated_deadline, undefined, c.planned_end_date) ===
         'em_atraso',
     )
     .slice(0, 8)

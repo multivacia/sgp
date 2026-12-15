@@ -39,6 +39,12 @@ const items = (kpis: OperationalPanelKpis) => [
     value: kpis.finalizadas,
     hint: backlogKpiHints.finalizadas,
   },
+  {
+    key: 'canceladas' as const,
+    label: 'Canceladas',
+    value: kpis.canceladas,
+    hint: 'Esteiras canceladas.',
+  },
 ]
 
 type Props = {
@@ -57,12 +63,14 @@ const bucketByKey: Record<
   emExecucao: 'em_execucao',
   emAtraso: 'em_atraso',
   finalizadas: 'finalizadas',
+  canceladas: 'canceladas',
 }
 
 export function BacklogKpiCards({ kpis, activeBucket = null, onBucketClick }: Props) {
+  const visibleItems = items(kpis).filter(item => item.key !== 'canceladas' || kpis.canceladas > 0 || activeBucket === 'canceladas')
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-      {items(kpis).map((item) => (
+    <div className={['grid gap-4 sm:grid-cols-2 lg:grid-cols-3', visibleItems.length === 7 ? 'xl:grid-cols-7' : 'xl:grid-cols-6'].join(' ')}>
+      {visibleItems.map((item) => (
         <button
           key={item.key}
           type="button"

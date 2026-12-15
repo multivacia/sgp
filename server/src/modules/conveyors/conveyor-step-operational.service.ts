@@ -24,7 +24,7 @@ import {
   resolveTimeEntryJustification,
   TIME_ENTRY_JUSTIFICATION_REQUIRED_MESSAGE,
 } from '../../shared/timeEntryJustificationResolver.js'
-import { lockConveyorAndStepForUpdate } from './lockConveyorAndStepForUpdate.js'
+import { lockConveyorAndStepForUpdate, type LockedStepNodeRow } from './lockConveyorAndStepForUpdate.js'
 
 const NOTE_MAX = 2000
 
@@ -244,7 +244,7 @@ export async function servicePatchConveyorStepCompletion(
   if (input.action === 'COMPLETE') {
     return serviceCompleteStep(pool, input, conveyor, current, nodes)
   }
-  return serviceReopenStep(pool, input, current, stepRow)
+  return serviceReopenStep(pool, input, current)
 }
 
 async function serviceCompleteStep(
@@ -352,6 +352,80 @@ async function serviceCompleteStep(
   return { detail: mapDetailRowToApi(rowAfter, structureAfter), idempotent: false }
 }
 
+/** Reabertura explícita dentro de uma transação que já bloqueou a esteira e o STEP.
+ * O chamador deve validar conveyors.create antes de abrir a transação.
+ */
+export async function reopenConveyorStepOnClient(
+  client: pg.PoolClient,
+  input: {
+    conveyorId: string
+    stepNodeId: string
+    actorAppUserId: string
+    note?: string | null
+    removedTimeEntryId?: string
+  },
+  step: LockedStepNodeRow,
+): Promise<{ created: boolean }> {
+  const previousCompletedAtIso = step.operational_completed_at
+  const reopenKeySuffix = previousCompletedAtIso ?? 'none'
+  const idempotencyKey = `conveyor_step_reopened:${input.conveyorId}:${input.stepNodeId}:${reopenKeySuffix}`
+  const occurredIso = new Date().toISOString()
+  const facts = await getStepCompletionFacts(client, input.conveyorId, input.stepNodeId)
+  const planned = facts?.plannedMinutes ?? null
+  const realized = facts?.realizedMinutes ?? 0
+  const pendingMinutesAfterReopen = pendingAfterReopen(planned, realized)
+  const noteSafe = trimNote(input.note)
+  const lockedStatus: ConveyorNodeStepOperationalStatusDb =
+    step.operational_status ?? 'PENDING'
+  if (lockedStatus !== 'COMPLETED') {
+    throw new AppError(
+      'A etapa só pode ser reaberta quando estiver concluída.',
+      422,
+      ErrorCodes.VALIDATION_ERROR,
+    )
+  }
+  if (!canTransitionStepStatus(lockedStatus, 'REOPENED')) {
+    throw new AppError(
+      `Transição de estado da etapa não permitida (${lockedStatus} → REOPENED).`,
+      422,
+      ErrorCodes.INVALID_STATUS_TRANSITION,
+    )
+  }
+  const updated = await updateConveyorNodeStepOperationalFields(client, input.conveyorId, input.stepNodeId, {
+    operational_status: 'REOPENED',
+    operational_completed_at: null,
+    operational_completed_by: null,
+  })
+  if (!updated) {
+    throw new AppError('Não foi possível atualizar a etapa.', 500, ErrorCodes.INTERNAL)
+  }
+  const ev = await serviceCreateConveyorOperationalEvent(client, {
+    conveyorId: input.conveyorId,
+    nodeId: input.stepNodeId,
+    eventType: 'CONVEYOR_STEP_REOPENED',
+    previousValue: lockedStatus,
+    newValue: 'REOPENED',
+    reason: 'EXPLICITLY_REOPENED',
+    source: 'USER_ACTION',
+    occurredAt: occurredIso,
+    createdBy: input.actorAppUserId,
+    idempotencyKey,
+    metadataJson: {
+      note: noteSafe,
+      previousOperationalStatus: lockedStatus,
+      newOperationalStatus: 'REOPENED',
+      previousCompletedAt: step.operational_completed_at,
+      previousCompletedBy: step.operational_completed_by,
+      plannedMinutes: planned,
+      realizedMinutes: realized,
+      pendingMinutesAfterReopen,
+      idempotencyKey,
+      ...(input.removedTimeEntryId ? { removedTimeEntryId: input.removedTimeEntryId } : {}),
+    },
+  })
+  return { created: ev.created }
+}
+
 async function serviceReopenStep(
   pool: pg.Pool,
   input: {
@@ -361,7 +435,6 @@ async function serviceReopenStep(
     note?: string | null
   },
   current: ConveyorNodeStepOperationalStatusDb,
-  stepRow: Awaited<ReturnType<typeof listConveyorNodesByConveyorId>>[number],
 ): Promise<{ detail: ConveyorDetailApi; idempotent: boolean }> {
   if (current !== 'COMPLETED') {
     throw new AppError(
@@ -379,70 +452,12 @@ async function serviceReopenStep(
     )
   }
 
-  const previousCompletedAtIso = stepRow.operational_completed_at
-  const reopenKeySuffix = previousCompletedAtIso ?? 'none'
-  const idempotencyKey = `conveyor_step_reopened:${input.conveyorId}:${input.stepNodeId}:${reopenKeySuffix}`
-
-  const occurredAt = new Date()
-  const occurredIso = occurredAt.toISOString()
-  const facts = await getStepCompletionFacts(pool, input.conveyorId, input.stepNodeId)
-  const planned = facts?.plannedMinutes ?? null
-  const realized = facts?.realizedMinutes ?? 0
-  const pendingMinutesAfterReopen = pendingAfterReopen(planned, realized)
-  const noteSafe = trimNote(input.note)
-
   const client = await pool.connect()
   let eventCreated = true
   try {
     await client.query('BEGIN')
     const locked = await lockConveyorAndStepForUpdate(client, input.conveyorId, input.stepNodeId)
-    const lockedStatus: ConveyorNodeStepOperationalStatusDb =
-      locked.step.operational_status ?? 'PENDING'
-    if (lockedStatus !== 'COMPLETED') {
-      throw new AppError(
-        'A etapa só pode ser reaberta quando estiver concluída.',
-        422,
-        ErrorCodes.VALIDATION_ERROR,
-      )
-    }
-    if (!canTransitionStepStatus(lockedStatus, 'REOPENED')) {
-      throw new AppError(
-        `Transição de estado da etapa não permitida (${lockedStatus} → REOPENED).`,
-        422,
-        ErrorCodes.INVALID_STATUS_TRANSITION,
-      )
-    }
-    const updated = await updateConveyorNodeStepOperationalFields(client, input.conveyorId, input.stepNodeId, {
-      operational_status: 'REOPENED',
-      operational_completed_at: null,
-      operational_completed_by: null,
-    })
-    if (!updated) {
-      throw new AppError('Não foi possível atualizar a etapa.', 500, ErrorCodes.INTERNAL)
-    }
-    const ev = await serviceCreateConveyorOperationalEvent(client, {
-      conveyorId: input.conveyorId,
-      nodeId: input.stepNodeId,
-      eventType: 'CONVEYOR_STEP_REOPENED',
-      previousValue: lockedStatus,
-      newValue: 'REOPENED',
-      reason: 'EXPLICITLY_REOPENED',
-      source: 'USER_ACTION',
-      occurredAt: occurredIso,
-      createdBy: input.actorAppUserId,
-      idempotencyKey,
-      metadataJson: {
-        note: noteSafe,
-        previousOperationalStatus: lockedStatus,
-        newOperationalStatus: 'REOPENED',
-        previousCompletedAt: locked.step.operational_completed_at ?? previousCompletedAtIso,
-        previousCompletedBy: locked.step.operational_completed_by ?? stepRow.operational_completed_by ?? null,
-        plannedMinutes: planned,
-        realizedMinutes: realized,
-        pendingMinutesAfterReopen,
-        idempotencyKey,
-      },
-    })
+    const ev = await reopenConveyorStepOnClient(client, input, locked.step)
     eventCreated = ev.created
     await client.query('COMMIT')
   } catch (e) {
