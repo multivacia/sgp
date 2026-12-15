@@ -13,6 +13,8 @@ import { BacklogFilters } from '../components/backlog/BacklogFilters'
 import { BacklogKpiCards } from '../components/backlog/BacklogKpiCards'
 import { BacklogTable } from '../components/backlog/BacklogTable'
 import { SgpContextActionsMenuProvider } from '../components/shell/SgpContextActionsMenu'
+import { matchesBacklogPlannedPeriod } from '../lib/backlog/backlogPlannedPeriod'
+import { formatIsoDateBr } from '../domain/operational/workDate'
 import { getDataMode } from '../lib/api/env'
 import {
   isBlockingSeverity,
@@ -29,6 +31,10 @@ import {
   parseBacklogDaysWindow,
   parseBacklogPage,
   parseBacklogPageSize,
+  resolveBacklogPlannedPeriod,
+  withBacklogPlannedDate,
+  withBacklogCurrentMonth,
+  clearBacklogFilters,
   parseBacklogPriority,
   parseBacklogQ,
   parseBacklogResponsible,
@@ -56,10 +62,7 @@ import {
   backlogFilterDetailAtivas,
   backlogFilterDetailConcluidasPeriodo,
   backlogFilterDetailConcluidasWindow,
-  backlogHeaderSemanticLine,
-  backlogKpiDeckIntro,
   backlogSituationChipLabel,
-  backlogTotalsVsTableFiltered,
 } from '../lib/backlog/backlogCopy'
 import { SHOW_ARGOS_PANEL_FILTERS } from '../lib/backlog/backlogUiFlags'
 import {
@@ -177,7 +180,9 @@ export function BacklogPage() {
 
   const handleTabChange = useCallback(
     (tab: BacklogTabValue) => {
-      setSearchParams(withBacklogTab(searchParams, tab), { replace: true })
+      const next = withBacklogTab(searchParams, tab)
+      next.set('plannedPeriod', resolveBacklogPlannedPeriod(searchParams).mode)
+      setSearchParams(next, { replace: true })
     },
     [searchParams, setSearchParams],
   )
@@ -204,6 +209,20 @@ export function BacklogPage() {
     [searchParams],
   )
 
+  const plannedPeriod = useMemo(() => resolveBacklogPlannedPeriod(searchParams), [searchParams])
+  const { startDate: plannedStartFrom, endDate: plannedEndTo } = plannedPeriod
+
+  const handlePlannedDateChange = useCallback(
+    (key: 'plannedStartFrom' | 'plannedEndTo', value: string) => {
+      setSearchParams(withBacklogPlannedDate(searchParamsRef.current, key, value), { replace: true })
+    },
+    [setSearchParams],
+  )
+
+  const resetPlannedPeriod = useCallback(() => {
+    setSearchParams(withBacklogCurrentMonth(searchParamsRef.current), { replace: true })
+  }, [setSearchParams])
+
   /** Normaliza combinações incoerentes na URL (precedência: `scope=ativas` > `situacao`; `days` só com concluídas). */
   useEffect(() => {
     const normalized = normalizeBacklogSearchParams(searchParams)
@@ -220,8 +239,9 @@ export function BacklogPage() {
       next.delete('completedWithinDays')
       next.delete('completedFrom')
       next.delete('completedTo')
+      next.set('plannedPeriod', resolveBacklogPlannedPeriod(searchParams).mode)
       if (!v) {
-        setSearchParams(next, { replace: true })
+        setSearchParams(preserveBacklogTab(searchParams, next), { replace: true })
         return
       }
       if (v === 'ativas') {
@@ -267,12 +287,12 @@ export function BacklogPage() {
 
   const handleKpiBucketClick = useCallback(
     (bucket: OperationalBucket) => {
-      handleStatusFilterChange(bucket)
+      handleStatusFilterChange(statusFilter === bucket ? '' : bucket)
       window.requestAnimationFrame(() => {
         scrollToListSection()
       })
     },
-    [handleStatusFilterChange, scrollToListSection],
+    [handleStatusFilterChange, scrollToListSection, statusFilter],
   )
 
   const [routeToast, setRouteToast] = useState<string | null>(null)
@@ -286,6 +306,12 @@ export function BacklogPage() {
     Map<string, Awaited<ReturnType<typeof getConveyorHealthSummary>>['data'][number]>
   >(new Map())
   const [argosFilter, setArgosFilter] = useState<ArgosHealthBacklogFilter>('all')
+
+  const handleClearFilters = useCallback(() => {
+    setQDraft('')
+    setArgosFilter('all')
+    setSearchParams(clearBacklogFilters(searchParamsRef.current), { replace: true })
+  }, [setSearchParams])
 
   /** Ignora respostas de cargas anteriores (troca rápida de aba). */
   const loadSeqRef = useRef(0)
@@ -428,6 +454,7 @@ export function BacklogPage() {
       if (responsibleFilter && row.responsible !== responsibleFilter) {
         return false
       }
+      if (!matchesBacklogPlannedPeriod(row, plannedPeriod, activeTab)) return false
       if (!applySituationAndWindow(row, statusFilter, daysWindow, completedPeriod)) {
         return false
       }
@@ -438,6 +465,8 @@ export function BacklogPage() {
     qDraft,
     priorityFilter,
     responsibleFilter,
+    plannedPeriod,
+    activeTab,
     statusFilter,
     daysWindow,
     completedPeriod,
@@ -456,7 +485,7 @@ export function BacklogPage() {
     [argosFilter, baseFiltered],
   )
 
-  const kpis = useMemo(() => computeBacklogKpis(allRows), [allRows])
+  const kpis = useMemo(() => computeBacklogKpis(filtered), [filtered])
 
   const totalFiltered = filtered.length
   const maxPage = Math.max(1, Math.ceil(totalFiltered / pageSize) || 1)
@@ -501,6 +530,8 @@ export function BacklogPage() {
     Boolean(statusFilter) ||
     Boolean(priorityFilter) ||
     Boolean(responsibleFilter) ||
+    Boolean(plannedStartFrom) ||
+    Boolean(plannedEndTo) ||
     hasTemporalWindow ||
     Boolean(completedPeriodLabel)
 
@@ -528,9 +559,6 @@ export function BacklogPage() {
           <p className="sgp-page-lead">
             Acompanhe backlog, revisão, andamento, atraso e conclusão das esteiras
             em uma visão única da operação.
-          </p>
-          <p className="mt-2 max-w-2xl text-sm text-slate-400">
-            {backlogHeaderSemanticLine}
           </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:shrink-0">
@@ -598,7 +626,6 @@ export function BacklogPage() {
       )}
 
       <div className="space-y-3">
-        <p className="max-w-3xl text-xs text-slate-500">{backlogKpiDeckIntro}</p>
         <BacklogKpiCards
           kpis={kpis}
           activeBucket={statusFilter && statusFilter !== 'ativas' ? statusFilter : null}
@@ -608,7 +635,6 @@ export function BacklogPage() {
 
       {hasTableFilters ? (
         <div className="space-y-2 text-xs text-slate-500">
-          <p>{backlogTotalsVsTableFiltered}</p>
           <div className="flex flex-wrap items-center gap-2">
             {statusFilter === 'ativas' ? (
               <span className="inline-flex items-center rounded-full border border-sky-500/25 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-sky-200/95">
@@ -640,6 +666,21 @@ export function BacklogPage() {
             priorityFilter === 'baixa' ? (
               <span className="inline-flex items-center rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-100/90">
                 {backlogChipPrioridade(priorityFilter as BacklogPriorityParam)}
+              </span>
+            ) : null}
+            {plannedPeriod.mode === 'month' && activeTab === 'operacional' ? (
+              <span className="inline-flex items-center rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-semibold text-slate-300/95">
+                Mês atual + anteriores em aberto
+              </span>
+            ) : null}
+            {plannedStartFrom ? (
+              <span className="inline-flex items-center rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-semibold text-slate-300/95">
+                Início previsto a partir de {formatIsoDateBr(plannedStartFrom)}
+              </span>
+            ) : null}
+            {plannedEndTo ? (
+              <span className="inline-flex items-center rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-semibold text-slate-300/95">
+                Fim previsto até {formatIsoDateBr(plannedEndTo)}
               </span>
             ) : null}
             {responsibleFilter ? (
@@ -687,6 +728,12 @@ export function BacklogPage() {
           responsibleFilter={responsibleFilter}
           onResponsibleChange={handleResponsibleChange}
           responsibleOptions={responsibleOptions}
+          plannedStartFrom={plannedStartFrom}
+          onPlannedStartFromChange={(v) => handlePlannedDateChange('plannedStartFrom', v)}
+          plannedEndTo={plannedEndTo}
+          onPlannedEndToChange={(v) => handlePlannedDateChange('plannedEndTo', v)}
+          onResetPlannedPeriod={resetPlannedPeriod}
+          onClearFilters={handleClearFilters}
           pageSize={pageSize}
           onPageSizeChange={setBacklogPageSize}
         />

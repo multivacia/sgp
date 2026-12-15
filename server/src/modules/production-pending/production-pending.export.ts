@@ -23,7 +23,10 @@ const formula = (expression: string, result: number): ExcelJS.CellFormulaValue =
 /** Reproduz Bravo_Pendencias_Consolidadas.xlsx, sem copiar dados ou filtros antigos.
  * As fórmulas leem a aba de atividades; o Excel é uma simulação offline, não uma importação.
  */
-export async function buildProductionPendingWorkbook(report: PendingReport, activeCollaborators: string[] = []): Promise<Buffer> {
+export async function buildProductionPendingWorkbook(
+  report: PendingReport, activeCollaborators: string[] = [],
+  appendSheets?: (workbook: ExcelJS.Workbook) => void,
+): Promise<Buffer> {
   const wb = new ExcelJS.Workbook()
   wb.calcProperties.fullCalcOnLoad = true
   const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short' }).format(new Date(report.generatedAt))
@@ -172,6 +175,7 @@ export async function buildProductionPendingWorkbook(report: PendingReport, acti
       }
     }
   }
+  appendSheets?.(wb)
   const raw = await wb.xlsx.writeBuffer()
   return Buffer.isBuffer(raw) ? raw : Buffer.from(raw)
 }

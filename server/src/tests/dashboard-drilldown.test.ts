@@ -39,3 +39,13 @@ describe('Dashboard drill-down', () => {
     expect(ids('operational', 'canceladas')).toEqual(['5'])
   })
 })
+
+
+it('classifica pelo fim previsto estruturado, inclusive na virada UTC/SP', () => {
+  const row = { id: 'native', name: 'OS', code: null, operational_status: 'A_INICIAR', estimated_deadline: 'texto legado', planned_end_date: '2026-12-10' }
+  const beforeMidnight = new Date('2026-12-11T01:00:00Z')
+  const afterMidnight = new Date('2026-12-11T03:00:00Z')
+  expect(filterDashboardDrillConveyors([row], 'operational', 'a_iniciar', new Set<string>(), beforeMidnight)).toHaveLength(1)
+  expect(filterDashboardDrillConveyors([row], 'operational', 'em_atraso', new Set<string>(), afterMidnight)).toHaveLength(1)
+  expect(filterDashboardDrillConveyors([{ ...row, planned_end_date: null }], 'operational', 'em_atraso', new Set<string>(), afterMidnight)).toHaveLength(0)
+})

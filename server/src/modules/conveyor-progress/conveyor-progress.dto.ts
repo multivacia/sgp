@@ -71,6 +71,8 @@ export type ConveyorProgressItemDto = {
   conveyorCode?: string | null
   conveyorName: string
   operationalStatus: string
+  plannedStartDate?: string | null
+  plannedEndDate?: string | null
   plannedMinutes: number
   realizedMinutes: number
   remainingMinutes: number

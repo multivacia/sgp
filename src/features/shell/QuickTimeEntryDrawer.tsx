@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { SgpToast, type SgpToastVariant } from '../../components/ui/SgpToast'
 import { formatHumanMinutes } from '../../lib/formatters'
@@ -56,6 +56,7 @@ import { JustificationSelect } from '../../components/operational/JustificationS
 import { resolvePreferredJustificationCategory } from '../../domain/operational/timeEntryJustificationField'
 import { QuickTimeEntryCandidateActions } from './QuickTimeEntryCandidateActions'
 import { WorkDateField } from '../../components/ui/WorkDateField'
+import { ActivityProgressField, parseActivityProgress } from '../../components/operational/ActivityProgressField'
 import { notifyOperationalDataChanged } from '../../lib/operational/operationalDataEvents'
 import {
   formatIsoDateBr,
@@ -69,6 +70,8 @@ type ToastState = { message: string; variant: SgpToastVariant } | null
 
 type Phase = 'list' | 'form'
 type DrawerTab = 'conveyor' | 'extra'
+
+type ListPosition = { keys: string[]; offset: number; scrollTop: number }
 
 type Props = {
   open: boolean
@@ -115,9 +118,49 @@ export function QuickTimeEntryDrawer({
   const loadError = candidates.firstError
   const [unavailableReason, setUnavailableReason] = useState<string | null>(null)
   const [selected, setSelected] = useState<TimeEntryCandidateItem | null>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const listPositionRef = useRef<ListPosition | null>(null)
+  const reloadCallbacksRef = useRef({ onClose, presentBlocking })
+  useLayoutEffect(() => {
+    reloadCallbacksRef.current = { onClose, presentBlocking }
+  }, [onClose, presentBlocking])
+
+  const rememberListPosition = useCallback((candidate: TimeEntryCandidateItem) => {
+    const list = listRef.current
+    if (!list) return
+    const cards = Array.from(list.querySelectorAll<HTMLElement>('[data-candidate-key]'))
+    const index = cards.findIndex((card) => card.dataset.candidateKey === candidateKey(candidate))
+    if (index < 0) return
+    const card = cards[index]!
+    // Prioriza o próprio card; se sair da fila, tenta os seguintes e depois os anteriores.
+    const ordered = [...cards.slice(index), ...cards.slice(0, index).reverse()]
+    listPositionRef.current = {
+      keys: ordered.map((el) => el.dataset.candidateKey!),
+      offset: card.getBoundingClientRect().top - list.getBoundingClientRect().top,
+      scrollTop: list.scrollTop,
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    const position = listPositionRef.current
+    const list = listRef.current
+    if (!open || tab !== 'conveyor' || phase !== 'list' || loading || loadError || !list || !position) return
+    const cards = Array.from(list.querySelectorAll<HTMLElement>('[data-candidate-key]'))
+    const byKey = new Map(cards.map((card) => [card.dataset.candidateKey, card]))
+    const key = position.keys.find((candidate) => byKey.has(candidate))
+    const card = key === undefined ? undefined : byKey.get(key)
+    if (card) {
+      const offset = key === position.keys[0] ? position.offset : Math.max(0, position.offset)
+      list.scrollTop = Math.max(0, list.scrollTop + card.getBoundingClientRect().top - list.getBoundingClientRect().top - offset)
+    } else {
+      list.scrollTop = position.scrollTop
+    }
+    listPositionRef.current = null
+  }, [open, tab, phase, loading, loadError, items])
   const [minutesStr, setMinutesStr] = useState('0')
   const [workDate, setWorkDate] = useState(() => operationalTodayIso())
   const [executedQuantityStr, setExecutedQuantityStr] = useState('1')
+  const [progress, setProgress] = useState('')
   const [description, setDescription] = useState('')
   const [operationalJustification, setOperationalJustification] =
     useState<JustificationFieldValue>(emptyJustificationValue())
@@ -158,6 +201,7 @@ export function QuickTimeEntryDrawer({
 
   useEffect(() => {
     if (!open) {
+      listPositionRef.current = null
       setPhase('list')
       setTab('conveyor')
       setSelected(null)
@@ -167,6 +211,7 @@ export function QuickTimeEntryDrawer({
       setSubmitError(null)
       setToast(null)
       setMinutesStr('0')
+      setProgress('')
       setWorkDate(operationalTodayIso())
       setDescription('')
       setOperationalJustification(emptyJustificationValue())
@@ -194,9 +239,13 @@ export function QuickTimeEntryDrawer({
 
   const { reload: reloadCandidates, reset: resetCandidates } = candidates
 
-  /** Reinicia a lista na 1ª página (nova geração), mantendo pesquisa e checkbox. */
-  const load = useCallback(async () => {
+  /** Filtros reiniciam a lista; persistência reconsulta a profundidade já carregada. */
+  const load = useCallback(async (preservePages = false) => {
     if (!open) return
+    if (!preservePages) {
+      listPositionRef.current = null
+      if (listRef.current) listRef.current.scrollTop = 0
+    }
     await reloadCandidates({
       fetchPage: (cursor) =>
         listTimeEntryCandidates({
@@ -215,14 +264,14 @@ export function QuickTimeEntryDrawer({
           action: phase === 'first' ? 'time_entry_candidates' : 'time_entry_candidates_more',
         })
         if (isBlockingSeverity(n.severity)) {
-          presentBlocking(n)
-          onClose()
+          reloadCallbacksRef.current.presentBlocking(n)
+          reloadCallbacksRef.current.onClose()
           return null
         }
         return n.userMessage
       },
-    })
-  }, [open, debouncedSearch, searchOtherActivities, onClose, presentBlocking, reloadCandidates])
+    }, preservePages)
+  }, [open, debouncedSearch, searchOtherActivities, reloadCandidates])
 
   useEffect(() => {
     if (!open) resetCandidates()
@@ -339,7 +388,9 @@ export function QuickTimeEntryDrawer({
         requiresComplement: justificationRequiresComplement,
       })
     : null
+  const sessionCompletionPct = parseActivityProgress(progress)
   const canSubmitForm =
+    sessionCompletionPct !== null &&
     minutesValid &&
     executedQuantityValid &&
     !justificationValidationError &&
@@ -350,7 +401,9 @@ export function QuickTimeEntryDrawer({
   const extraMinutesValid = Number.isInteger(extraMinutes) && extraMinutes >= 1
 
   const startForm = useCallback((c: TimeEntryCandidateItem) => {
+    rememberListPosition(c)
     setSelected(c)
+    setProgress('')
     setPhase('form')
     setSubmitError(null)
     setWorkDate(operationalTodayIso())
@@ -359,7 +412,7 @@ export function QuickTimeEntryDrawer({
     setOperationalJustification(emptyJustificationValue())
     setJustificationUseFallback(false)
     setJustificationRequiresComplement(false)
-  }, [])
+  }, [rememberListPosition])
 
   useEffect(() => {
     if (!open || !initialCandidate) return
@@ -374,7 +427,7 @@ export function QuickTimeEntryDrawer({
   }
 
   async function save(markAsDone = false) {
-    if (!selected || !user || submitting || !minutesValid || !executedQuantityValid) return
+    if (!selected || !user || submitting || !minutesValid || !executedQuantityValid || sessionCompletionPct === null) return
     if (!user.collaboratorId) {
       pushToast(transversalUxCopy.collaboratorLinkMissingToast, 'error')
       return
@@ -406,6 +459,7 @@ export function QuickTimeEntryDrawer({
           candidate: selected,
           minutes,
           executedQuantity,
+          sessionCompletionPct,
           description,
           operationalJustification,
           markAsDone,
@@ -425,8 +479,8 @@ export function QuickTimeEntryDrawer({
       setOperationalJustification(emptyJustificationValue())
       setJustificationUseFallback(false)
       setJustificationRequiresComplement(false)
+      void load(true)
       onTimeEntrySaved?.()
-      void load()
     } catch (e) {
       const n = reportClientError(e, {
         module: 'shell',
@@ -445,6 +499,7 @@ export function QuickTimeEntryDrawer({
   }
 
   function openCompleteConfirm(c: TimeEntryCandidateItem) {
+    rememberListPosition(c)
     setCompleteConfirmCandidate(c)
     setCompleteJustification(emptyJustificationValue())
     setCompleteError(null)
@@ -452,6 +507,7 @@ export function QuickTimeEntryDrawer({
 
   function closeCompleteConfirm() {
     if (completing) return
+    listPositionRef.current = null
     setCompleteConfirmCandidate(null)
     setCompleteJustification(emptyJustificationValue())
     setCompleteError(null)
@@ -483,12 +539,13 @@ export function QuickTimeEntryDrawer({
             }
           : {}),
       })
+      rememberListPosition(c)
       notifyOperationalDataChanged('activity_completed')
       pushToast(QUICK_TIME_ENTRY_TOAST.activityCompleted, 'success')
       setCompleteConfirmCandidate(null)
       setCompleteJustification(emptyJustificationValue())
+      void load(true)
       onTimeEntrySaved?.()
-      void load()
     } catch (e) {
       const n = reportClientError(e, {
         module: 'shell',
@@ -707,7 +764,7 @@ export function QuickTimeEntryDrawer({
                       </label>
                     </div>
 
-                    <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-3 md:px-5">
+                    <div ref={listRef} data-testid="quick-time-entry-list" className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-3 md:px-5">
                       {loading ? (
                         <p className="text-sm text-slate-500">Carregando atividades…</p>
                       ) : loadError ? (
@@ -716,7 +773,7 @@ export function QuickTimeEntryDrawer({
                           <button
                             type="button"
                             className="mt-3 text-xs font-bold text-sgp-blue-bright hover:underline"
-                            onClick={() => void load()}
+                            onClick={() => void load(Boolean(listPositionRef.current))}
                           >
                             Tentar novamente
                           </button>
@@ -742,6 +799,7 @@ export function QuickTimeEntryDrawer({
                                 {assignedCandidates.map((c) => (
                                   <li
                                     key={`${c.conveyorId}-${c.stepNodeId}`}
+                                    data-candidate-key={candidateKey(c)}
                                     className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4 shadow-inner"
                                   >
                                     <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500">
@@ -832,6 +890,7 @@ export function QuickTimeEntryDrawer({
                                 {otherCandidates.map((c) => (
                                   <li
                                     key={`${c.conveyorId}-${c.stepNodeId}`}
+                                    data-candidate-key={candidateKey(c)}
                                     className="rounded-2xl border border-amber-500/20 bg-amber-500/[0.04] p-4 shadow-inner"
                                   >
                                     <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-amber-200/90">
@@ -933,6 +992,7 @@ export function QuickTimeEntryDrawer({
                       value={workDate}
                       onChange={(v) => {
                         setWorkDate(v)
+                        setProgress('')
                         setSubmitError(null)
                       }}
                       disabled={submitting}
@@ -966,6 +1026,9 @@ export function QuickTimeEntryDrawer({
                         Unidades concluídas neste apontamento (0 se não concluiu unidade).
                       </span>
                     </label>
+
+                    <ActivityProgressField id="qte-progress" value={progress} onChange={setProgress}
+                      lastPct={selected.lastSessionCompletionPct} disabled={submitting} />
 
                     {formNeedsJustification ? (
                       <div className="mt-4 rounded-xl border border-amber-500/25 bg-amber-500/[0.07] px-3 py-2.5 text-xs text-amber-50/95">

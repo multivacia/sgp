@@ -154,7 +154,7 @@ function conveyorRow(status: string) {
     plate: null,
     initial_notes: null,
     responsible: null,
-    estimated_deadline: null,
+    estimated_deadline: 'Início previsto: 2026-12-01T00:00:01 · Fim previsto: 2026-12-31T23:59:59',
     priority: 'media',
     origin_register: 'MANUAL',
     base_ref_snapshot: null,

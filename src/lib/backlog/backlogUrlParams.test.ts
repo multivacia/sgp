@@ -3,6 +3,12 @@ import {
   backlogHasScopeAtivas,
   completedAtWithinPeriod,
   parseBacklogCompletedPeriod,
+  parseBacklogPlannedDate,
+  resolveBacklogPlannedPeriod,
+  withBacklogPlannedDate,
+  withBacklogCurrentMonth,
+  clearBacklogFilters,
+  backlogReturnPath,
   listConveyorsQueryFromBacklogUrl,
   normalizeBacklogSearchParams,
   parseBacklogDaysWindow,
@@ -237,5 +243,69 @@ describe('aba do Painel operacional (aba=)', () => {
     expect(n).not.toBeNull()
     expect(n!.has('aba')).toBe(false)
     expect(n!.get('situacao')).toBe('finalizadas')
+  })
+})
+
+
+describe('datas previstas no filtro de backlog', () => {
+  it('aceita datas civis independentes e preserva a aba e filtros existentes', () => {
+    const sp = params('aba=historico&priority=alta&plannedStartFrom=2026-12-07&plannedEndTo=2026-12-15')
+    expect(parseBacklogPlannedDate(sp, 'plannedStartFrom')).toBe('2026-12-07')
+    expect(parseBacklogPlannedDate(sp, 'plannedEndTo')).toBe('2026-12-15')
+    expect(normalizeBacklogSearchParams(sp)).toBeNull()
+    expect(withBacklogTab(sp, 'operacional').get('plannedEndTo')).toBe('2026-12-15')
+  })
+  it('remove data inválida sem remover o outro limite', () => {
+    const sp = params('plannedStartFrom=2026-02-30&plannedEndTo=2026-12-15')
+    expect(parseBacklogPlannedDate(sp, 'plannedStartFrom')).toBe('')
+    expect(normalizeBacklogSearchParams(sp)?.toString()).toBe('plannedEndTo=2026-12-15')
+  })
+})
+
+
+describe('período padrão do Painel Operacional', () => {
+  const now = new Date('2026-12-14T15:00:00Z')
+  it('calcula primeiro e último dia no fuso operacional, inclusive virada do ano', () => {
+    expect(resolveBacklogPlannedPeriod(params(''), now)).toEqual({ mode: 'month', startDate: '2026-12-01', endDate: '2026-12-31' })
+    expect(resolveBacklogPlannedPeriod(params(''), new Date('2027-01-01T01:00:00Z')).endDate).toBe('2026-12-31')
+    expect(resolveBacklogPlannedPeriod(params(''), new Date('2028-02-15T12:00:00Z')).endDate).toBe('2028-02-29')
+  })
+  it('permite limpar ambos os limites sem restaurar o padrão', () => {
+    const one = withBacklogPlannedDate(params('priority=alta&page=3'), 'plannedStartFrom', '', now)
+    expect(resolveBacklogPlannedPeriod(one, now)).toEqual({ mode: 'custom', startDate: '', endDate: '2026-12-31' })
+    const both = withBacklogPlannedDate(one, 'plannedEndTo', '', now)
+    expect(resolveBacklogPlannedPeriod(both, now)).toEqual({ mode: 'custom', startDate: '', endDate: '' })
+    expect(both.get('priority')).toBe('alta')
+    expect(both.has('page')).toBe(false)
+    expect(resolveBacklogPlannedPeriod(withBacklogCurrentMonth(both), now).mode).toBe('month')
+  })
+  it('preserva recortes de Dashboard e parâmetros explícitos', () => {
+    expect(resolveBacklogPlannedPeriod(params('scope=ativas'), now).startDate).toBe('')
+    expect(resolveBacklogPlannedPeriod(params('situacao=finalizadas&days=30'), now).mode).toBe('custom')
+    expect(resolveBacklogPlannedPeriod(params('situacao=finalizadas&plannedPeriod=month'), now).mode).toBe('month')
+    expect(resolveBacklogPlannedPeriod(params('plannedEndTo=2026-11-30'), now).startDate).toBe('')
+  })
+  it('preserva filtros no retorno de Consultar', () => {
+    expect(backlogReturnPath(new URLSearchParams({ backlogQuery: 'aba=historico&plannedPeriod=custom&priority=alta' }))).toBe('/app/backlog?aba=historico&plannedPeriod=custom&priority=alta')
+    expect(backlogReturnPath(params(''))).toBe('/app/backlog')
+  })
+})
+
+
+describe('limpar filtros do Painel Operacional', () => {
+  it('limpa busca, situação, prioridade, responsável, datas e página, mantendo aba e tamanho', () => {
+    const original = params('aba=historico&q=OS&scope=ativas&priority=alta&responsible=Ana&plannedPeriod=month&plannedStartFrom=2026-12-01&plannedEndTo=2026-12-31&days=30&completedWithinDays=15&completedFrom=2026-12-01&completedTo=2026-12-15&page=3&pageSize=20')
+    const cleared = clearBacklogFilters(original)
+    expect(cleared.toString()).toBe('aba=historico&plannedPeriod=custom&pageSize=20')
+    expect(resolveBacklogPlannedPeriod(cleared)).toEqual({ mode: 'custom', startDate: '', endDate: '' })
+    expect(parseBacklogSituationFilter(cleared)).toBe('')
+    expect(parseBacklogTab(cleared)).toBe('historico')
+    expect(original.get('q')).toBe('OS')
+  })
+  it('preserva aba combinada inferida de link do dashboard', () => {
+    const cleared = clearBacklogFilters(params('situacao=finalizadas&days=30'))
+    expect(parseBacklogTab(cleared)).toBe('todas')
+    expect(cleared.has('days')).toBe(false)
+    expect(resolveBacklogPlannedPeriod(cleared).startDate).toBe('')
   })
 })

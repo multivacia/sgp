@@ -121,7 +121,7 @@ export const postConveyorOptionSchema = z.object({
 })
 
 export const postConveyorDadosSchema = z.object({
-  nome: z.string().min(1),
+  nome: z.string({ required_error: 'Informe o nome da esteira.', invalid_type_error: 'Informe o nome da esteira.' }).trim().min(1, 'Informe o nome da esteira.'),
   cliente: z.string().optional().default(''),
   veiculo: z.string().optional().default(''),
   modeloVersao: z.string().optional().default(''),

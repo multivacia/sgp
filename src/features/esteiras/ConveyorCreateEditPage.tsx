@@ -84,6 +84,7 @@ import { ConveyorEditReasonDialog } from './ConveyorEditReasonDialog'
 import {
   buildDadosParaApi,
   parseWizardExtrasFromPersisted,
+  validateWizardBasicData,
   stripWizardPlanningFromObservacoes,
   type WizardExtras,
 } from './conveyorBasicDataExtras'
@@ -260,7 +261,7 @@ export function ConveyorCreateEditPage({ mode }: { mode: Mode }) {
 
   const applyLoadedDetail = useCallback((loadedDetail: ConveyorDetail) => {
     const dd = detailToDados(loadedDetail)
-    const ex0 = parseWizardExtrasFromPersisted(dd)
+    const ex0 = parseWizardExtrasFromPersisted(dd, loadedDetail.plannedStartDate, loadedDetail.plannedEndDate)
     const cleanedDados = {
       ...dd,
       observacoes: stripWizardPlanningFromObservacoes(dd.observacoes ?? ''),
@@ -506,7 +507,8 @@ export function ConveyorCreateEditPage({ mode }: { mode: Mode }) {
     setManualRoots((prev) => [...prev, createInitialManualOption(prev.length + 1)])
   }, [])
 
-  const podeAvancarDados = dados.nome.trim().length > 0
+  const basicDataError = validateWizardBasicData(dados.nome, extras)
+  const podeAvancarDados = !basicDataError
   const estruturaOk = validateManualStructure(manualRoots) === null && validateManualStepAssignees(manualRoots, manualAloc) === null && manualRoots.length > 0
   const minutosCalculados = sumPlannedMinutesInManualRoots(manualRoots)
   const totalPlannedDisplay = formatTotalPlannedMinutesDisplay(manualRoots)
@@ -522,10 +524,10 @@ export function ConveyorCreateEditPage({ mode }: { mode: Mode }) {
   }, [manualRoots, matrizes])
   const pendenciasCount = useMemo(() => {
     let n = 0
-    if (!dados.nome.trim()) n += 1
+    if (basicDataError) n += 1
     if (!estruturaOk) n += 1
     return n
-  }, [dados.nome, estruturaOk])
+  }, [basicDataError, estruturaOk])
   const dirtyDadosPatch = useMemo(() => {
     if (!baselineDados) return {}
     return buildPatchDados(
@@ -545,7 +547,7 @@ export function ConveyorCreateEditPage({ mode }: { mode: Mode }) {
   // Atalho UX de inclusão tardia (append-only) — permanece disponível.
   const showLateAppendAction = mode === 'edit' && canAlterConveyor
   const pendenciasRevisao = useMemo(() => {
-    const basePendencias = pendenciasParaResumo(dados.nome, manualRoots, manualAloc)
+    const basePendencias = pendenciasParaResumo(dados.nome, manualRoots, manualAloc, false)
     if (!hasDadosChanges && !hasStructureChanges) {
       return [...basePendencias, 'Nenhuma alteração para salvar.']
     }
@@ -749,6 +751,8 @@ export function ConveyorCreateEditPage({ mode }: { mode: Mode }) {
 
   async function persistEditChanges(editReason?: string) {
     if (!detailId) throw new Error('ID da esteira ausente para atualização.')
+    const basicError = validateWizardBasicData(dados.nome, extras)
+    if (basicError) throw new Error(basicError)
     const dadosApi = buildDadosParaApi(dados, extras)
     const assignMap: Record<string, CreateConveyorStepAssigneeInput[]> = {}
     for (const op of manualRoots)
@@ -810,6 +814,13 @@ export function ConveyorCreateEditPage({ mode }: { mode: Mode }) {
   }
 
   async function handleSubmit() {
+    const basicError = validateWizardBasicData(dados.nome, extras)
+    if (basicError) {
+      setAba('dados')
+      // A mensagem é derivada do formulário e não deve ser duplicada em submitError.
+      setSubmitError(null)
+      return
+    }
     if (shouldValidateStructureOnSubmit({ mode, hasStructureChanges })) {
       const s = validateManualStructure(manualRoots)
       const a = validateManualStepAssignees(manualRoots, manualAloc)
@@ -886,6 +897,13 @@ export function ConveyorCreateEditPage({ mode }: { mode: Mode }) {
   }
 
   async function handleConfirmEditReason() {
+    const basicError = validateWizardBasicData(dados.nome, extras)
+    if (basicError) {
+      setEditReasonOpen(false)
+      setSubmitError(null)
+      setAba('dados')
+      return
+    }
     const err = validateConveyorEditReason(editReasonDraft)
     if (err) {
       setEditReasonError(err)
@@ -1059,7 +1077,7 @@ export function ConveyorCreateEditPage({ mode }: { mode: Mode }) {
             <button
               type="button"
               className="sgp-cta-primary text-sm disabled:pointer-events-none disabled:opacity-45"
-              disabled={submitting || !canSaveChanges}
+              disabled={submitting || !canSaveChanges || !!basicDataError}
               onClick={() => void handleSubmit()}
             >
               {submitting ? 'Salvando…' : finalCta}
@@ -1171,7 +1189,9 @@ export function ConveyorCreateEditPage({ mode }: { mode: Mode }) {
         ) : null}
       </header>
 
-      {submitError && <SgpInlineBanner variant="error" message={submitError} className="mt-4" />}
+      {basicDataError || submitError ? (
+        <SgpInlineBanner variant="error" message={(basicDataError || submitError)!} className="mt-4" />
+      ) : null}
       {dupHint && <SgpInlineBanner variant="neutral" message={dupHint} className="mt-3" />}
       {estruturaHint && <SgpInlineBanner variant="neutral" message={estruturaHint} className="mt-3" />}
 
@@ -1182,14 +1202,14 @@ export function ConveyorCreateEditPage({ mode }: { mode: Mode }) {
             <div className="grid gap-4 md:grid-cols-2">
               <label className="md:col-span-2 block text-sm">
                 <span className="text-slate-400">Nome *</span>
-                <input className="sgp-input-app mt-1 w-full px-3 py-2 text-slate-100" value={dados.nome} onChange={(ev) => setDados((d) => ({ ...d, nome: ev.target.value }))} autoComplete="off" />
+                <input required className="sgp-input-app mt-1 w-full px-3 py-2 text-slate-100" value={dados.nome} onChange={(ev) => setDados((d) => ({ ...d, nome: ev.target.value }))} autoComplete="off" />
               </label>
               <label className="block text-sm"><span className="text-slate-400">Cliente</span><input className="sgp-input-app mt-1 w-full px-3 py-2 text-slate-100" value={dados.cliente ?? ''} onChange={(ev) => setDados((d) => ({ ...d, cliente: ev.target.value }))} /></label>
               <label className="block text-sm"><span className="text-slate-400">Veículo</span><input className="sgp-input-app mt-1 w-full px-3 py-2 text-slate-100" value={dados.veiculo ?? ''} onChange={(ev) => setDados((d) => ({ ...d, veiculo: ev.target.value }))} /></label>
               <label className="block text-sm"><span className="text-slate-400">Placa</span><input className="sgp-input-app mt-1 w-full px-3 py-2 font-mono uppercase text-slate-100" value={dados.placa ?? ''} onChange={(ev) => setDados((d) => ({ ...d, placa: ev.target.value }))} placeholder="ABC1D23" autoComplete="off" /></label>
               <label className="block text-sm"><span className="text-slate-400">Modelo / versão</span><input className="sgp-input-app mt-1 w-full px-3 py-2 text-slate-100" value={dados.modeloVersao ?? ''} onChange={(ev) => setDados((d) => ({ ...d, modeloVersao: ev.target.value }))} placeholder="Ex.: 1.0 · 4 portas" autoComplete="off" /></label>
-              <label className="block text-sm"><span className="text-slate-400">Início previsto</span><input type="date" className="sgp-input-app mt-1 w-full px-3 py-2 text-slate-100" value={extras.inicioPrevisto} onChange={(ev) => setExtras((x) => ({ ...x, inicioPrevisto: ev.target.value }))} /></label>
-              <label className="block text-sm"><span className="text-slate-400">Fim previsto</span><input type="date" className="sgp-input-app mt-1 w-full px-3 py-2 text-slate-100" value={extras.fimPrevisto} onChange={(ev) => setExtras((x) => ({ ...x, fimPrevisto: ev.target.value }))} /></label>
+              <label className="block text-sm"><span className="text-slate-400">Início previsto *</span><input type="date" required className="sgp-input-app mt-1 w-full px-3 py-2 text-slate-100" value={extras.inicioPrevisto} onChange={(ev) => setExtras((x) => ({ ...x, inicioPrevisto: ev.target.value }))} /></label>
+              <label className="block text-sm"><span className="text-slate-400">Fim previsto *</span><input type="date" required min={extras.inicioPrevisto || undefined} className="sgp-input-app mt-1 w-full px-3 py-2 text-slate-100" value={extras.fimPrevisto} onChange={(ev) => setExtras((x) => ({ ...x, fimPrevisto: ev.target.value }))} /></label>
               <label className="block text-sm md:col-span-2">
                 <span className="text-slate-400">Responsável</span>
                 <select className="sgp-input-app mt-1 w-full px-3 py-2 text-slate-100" value={selectResponsavel} disabled={responsaveis.status !== 'ready'} onChange={(ev) => {
@@ -1360,7 +1380,7 @@ export function ConveyorCreateEditPage({ mode }: { mode: Mode }) {
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-200/80">Pendências</p>
                 {pendenciasRevisao.length === 0 ? (
-                  <p className="mt-1 text-xs text-emerald-200/90">Nada a corrigir para criar.</p>
+                  basicDataError ? null : <p className="mt-1 text-xs text-emerald-200/90">Nada a corrigir para salvar.</p>
                 ) : (
                   <ul className="mt-1 list-inside list-disc space-y-0.5 text-xs text-amber-100/95">
                     {pendenciasRevisao.map((p) => (
@@ -1381,7 +1401,7 @@ export function ConveyorCreateEditPage({ mode }: { mode: Mode }) {
                 <button
                   type="button"
                   className="sgp-cta-primary grow disabled:pointer-events-none disabled:opacity-45"
-                  disabled={submitting || !canSaveChanges}
+                  disabled={submitting || !canSaveChanges || !!basicDataError}
                   onClick={() => void handleSubmit()}
                 >
                   {submitting ? 'Salvando…' : finalCta}

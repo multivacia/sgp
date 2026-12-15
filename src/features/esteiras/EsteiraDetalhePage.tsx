@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
 } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { backlogReturnPath } from '../../lib/backlog/backlogUrlParams'
 import { StatusBadge } from '../../components/backlog/StatusBadge'
 import { PageCanvas } from '../../components/ui/PageCanvas'
 import type {
@@ -242,6 +243,7 @@ function EsteiraDetalheBasicoReal({ id }: { id: string | undefined }) {
   const navigate = useNavigate()
   const { presentBlocking } = useSgpErrorSurface()
   const [searchParams] = useSearchParams()
+  const returnToBacklog = backlogReturnPath(searchParams)
   const stepParam = searchParams.get('step')?.trim() ?? ''
   const { can } = useAuth()
   const canChangePipelineStatus = can('conveyors.edit_status')
@@ -863,7 +865,7 @@ function EsteiraDetalheBasicoReal({ id }: { id: string | undefined }) {
           Verifique o link ou volte ao backlog.
         </p>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-          <Link to="/app/backlog" className="sgp-cta-primary inline-flex text-center">
+          <Link to={returnToBacklog} className="sgp-cta-primary inline-flex text-center">
             Voltar ao backlog
           </Link>
           <Link to="/app/minha-fila" className="sgp-cta-secondary inline-flex text-center">
@@ -892,7 +894,7 @@ function EsteiraDetalheBasicoReal({ id }: { id: string | undefined }) {
           {loadError}
         </div>
         <div className="mt-6">
-          <Link to="/app/backlog" className="sgp-cta-secondary inline-flex text-center">
+          <Link to={returnToBacklog} className="sgp-cta-secondary inline-flex text-center">
             Voltar ao backlog
           </Link>
         </div>
@@ -908,7 +910,7 @@ function EsteiraDetalheBasicoReal({ id }: { id: string | undefined }) {
     detail.code?.trim() && detail.code.length > 0
       ? detail.code
       : detail.name.trim() || detail.id
-  const prazoDisplay = parseWizardPrazoForDisplay(detail.estimatedDeadline)
+  const prazoDisplay = parseWizardPrazoForDisplay(detail.estimatedDeadline, detail.plannedStartDate, detail.plannedEndDate)
   const observacoesUsuario = displayUsuarioObservacoes(detail.initialNotes)
 
   return (
@@ -1134,7 +1136,7 @@ function EsteiraDetalheBasicoReal({ id }: { id: string | undefined }) {
                 Próximos passos:
               </p>
               <div className="mt-3 flex flex-wrap gap-4 text-xs font-semibold">
-                <Link to="/app/backlog" className="text-emerald-200/95 hover:underline">
+                <Link to={returnToBacklog} className="text-emerald-200/95 hover:underline">
                   Ver backlog
                 </Link>
                 <Link
@@ -1157,7 +1159,7 @@ function EsteiraDetalheBasicoReal({ id }: { id: string | undefined }) {
       ) : null}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <Link
-          to="/app/backlog"
+          to={returnToBacklog}
           className="group inline-flex items-center gap-2 text-sm font-semibold text-sgp-blue-bright transition hover:text-sky-300"
         >
           <span className="transition-transform group-hover:-translate-x-0.5">
@@ -1647,6 +1649,8 @@ function EsteiraDetalheBasicoReal({ id }: { id: string | undefined }) {
 }
 
 export function EsteiraDetalheMockPage({ id }: { id: string | undefined }) {
+  const [backlogDetailParams] = useSearchParams()
+  const returnToBacklog = backlogReturnPath(backlogDetailParams)
   const operacaoV = useSyncExternalStore(
     subscribeOperacaoApontamentos,
     getOperacaoApontamentosVersion,
@@ -1697,7 +1701,7 @@ export function EsteiraDetalheMockPage({ id }: { id: string | undefined }) {
             ou abra uma esteira a partir da lista.
           </p>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-            <Link to="/app/backlog" className="sgp-cta-primary inline-flex text-center">
+            <Link to={returnToBacklog} className="sgp-cta-primary inline-flex text-center">
               Voltar ao backlog
             </Link>
             <Link to="/app/minha-fila" className="sgp-cta-secondary inline-flex text-center">
@@ -1735,7 +1739,7 @@ export function EsteiraDetalheMockPage({ id }: { id: string | undefined }) {
 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <Link
-          to="/app/backlog"
+          to={returnToBacklog}
           className="group inline-flex items-center gap-2 text-sm font-semibold text-sgp-blue-bright transition hover:text-sky-300"
         >
           <span className="transition-transform group-hover:-translate-x-0.5">

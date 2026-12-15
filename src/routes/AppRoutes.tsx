@@ -28,7 +28,6 @@ import { DashboardDrillDownPage } from '../features/gestor/DashboardDrillDownPag
 import { OperationalPlanningPage } from '../features/operational-planning/OperationalPlanningPage'
 import { WeeklyAgendaPage } from '../features/weekly-agenda/WeeklyAgendaPage'
 import { ConveyorProgressPage } from '../features/conveyor-progress/ConveyorProgressPage'
-import { ProductionPendingPage } from '../features/production-pending/ProductionPendingPage'
 import { GestaoApontamentosPage } from '../features/gestor/GestaoApontamentosPage'
 import { ApontamentoGestorPage } from '../features/gestor/ApontamentoGestorPage'
 import { MinhasAtividadesPage } from '../features/colaborador/MinhasAtividadesPage'
@@ -138,7 +137,7 @@ export function AppRoutes() {
               path="gestao/pendencias-producao"
               element={
                 <RequirePermission permission="conveyors.create">
-                  <ProductionPendingPage />
+                  <Navigate to="/app/gestao/evolucao-esteiras?visao=pendencias" replace />
                 </RequirePermission>
               }
             />

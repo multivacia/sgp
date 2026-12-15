@@ -51,13 +51,20 @@ describe('Gestão de Apontamentos', () => {
 })
 
 
-describe('Pendências de Produção', () => {
-  it('mantém as duas novidades e exige permissão gerencial', () => {
-    const route = '/app/gestao/pendencias-producao'
-    expect(GESTAO_NAV_ITEMS.find(item => item.to === route)?.showNovoBadge).toBe(true)
+describe('Evolução das Esteiras e Pendências de Produção', () => {
+  it('mantém menu unificado, novidade de Gestão de Apontamentos e permissão gerencial', () => {
+    const route = '/app/gestao/evolucao-esteiras'
+    const legacyRoute = '/app/gestao/pendencias-producao'
+    expect(GESTAO_NAV_ITEMS.filter(item => item.to === route)).toHaveLength(1)
+    expect(GESTAO_NAV_ITEMS.find(item => item.to === route)).toMatchObject({
+      label: 'Evolução das Esteiras',
+      permission: 'conveyors.create',
+    })
+    expect(GESTAO_NAV_ITEMS.some(item => item.to === legacyRoute || item.label === 'Pendências de Produção')).toBe(false)
     expect(GESTAO_NAV_ITEMS.find(item => item.to === '/app/gestao/apontamentos')?.showNovoBadge).toBe(true)
     expect(filterShellNavItems(GESTAO_NAV_ITEMS, code => code === 'conveyors.create', () => false).some(item => item.to === route)).toBe(true)
     expect(filterShellNavItems(GESTAO_NAV_ITEMS, () => false, () => false).some(item => item.to === route)).toBe(false)
+    expect(filterShellNavItems(GESTAO_NAV_ITEMS, canAll, canAnyAll).some(item => item.to === legacyRoute)).toBe(false)
   })
 })
 

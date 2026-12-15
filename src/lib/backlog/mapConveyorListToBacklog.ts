@@ -43,6 +43,8 @@ export function mapConveyorListItemToBacklogRow(item: ConveyorListItem): Backlog
     esteiraId: item.id,
     completedAt: item.completedAt,
     estimatedDeadline: item.estimatedDeadline ?? null,
+    plannedStartDate: item.plannedStartDate,
+    plannedEndDate: item.plannedEndDate,
     clientName: clientName.length > 0 ? clientName : undefined,
     panelSection: item.panelSection,
     panelSectionManual: item.panelSectionManual,

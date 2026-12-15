@@ -56,6 +56,8 @@ export type BacklogRow = {
   completedAt?: string | null
   /** Prazo estimado ao nível da esteira (GET /conveyors) — atraso no painel. */
   estimatedDeadline?: string | null
+  plannedStartDate?: string | null
+  plannedEndDate?: string | null
   /** Texto auxiliar para busca (ex.: cliente da API). */
   clientName?: string
   /** Aba efetiva no Painel operacional (API real); ausente = Operacional. */

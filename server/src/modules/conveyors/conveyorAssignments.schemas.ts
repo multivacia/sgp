@@ -75,6 +75,7 @@ export const postTimeEntryBodySchema = z
   .object({
     minutes: z.number().int().positive(),
     executedQuantity: z.number().int().min(0).nullable().optional(),
+    sessionCompletionPct: z.number().int().min(0).max(100).nullable().optional(),
     entryAt: isoDateTime.optional(),
     notes: z.union([z.string(), z.null()]).optional(),
     /** Alias opcional de `notes` (compatível com clientes que enviam `description`). */
@@ -109,6 +110,7 @@ export const postTimeEntryBodySchema = z
     return {
       minutes: b.minutes,
       executedQuantity,
+      sessionCompletionPct: b.sessionCompletionPct ?? undefined,
       entryAt: b.entryAt,
       notes:
         b.notes !== undefined && b.notes !== null

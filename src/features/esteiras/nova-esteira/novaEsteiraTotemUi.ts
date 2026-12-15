@@ -68,9 +68,10 @@ export function pendenciasParaResumo(
   nomeEsteira: string,
   roots: ManualOptionDraft[],
   aloc: Record<string, NovaEsteiraAlocacaoLinha[]>,
+  includeName = true,
 ): string[] {
   const out: string[] = []
-  if (!nomeEsteira.trim()) out.push('Indique o nome da esteira.')
+  if (includeName && !nomeEsteira.trim()) out.push('Informe o nome da esteira.')
   if (roots.length === 0) {
     out.push('Adicione pelo menos uma tarefa.')
     return out
@@ -107,8 +108,9 @@ export type JornadaStepDefinition = {
 export function deriveJornadaStepperSteps(
   nomeEsteira: string,
   estruturaOk: boolean,
+  basicDataValid = nomeEsteira.trim().length > 0,
 ): JornadaStepDefinition[] {
-  const dadosOk = nomeEsteira.trim().length > 0
+  const dadosOk = basicDataValid
   let foco: 1 | 2 | 3 = 1
   if (!dadosOk) foco = 1
   else if (!estruturaOk) foco = 2

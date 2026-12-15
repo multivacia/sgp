@@ -21,7 +21,7 @@ import {
   type JornadaStepDefinition,
   type JornadaStepId,
 } from './novaEsteiraTotemUi'
-import type { WizardExtras } from '../conveyorBasicDataExtras'
+import { validateWizardBasicData, type WizardExtras } from '../conveyorBasicDataExtras'
 
 export type NovaEsteiraCreateTotemShellProps = {
   dados: CreateConveyorDados
@@ -174,10 +174,12 @@ export function NovaEsteiraCreateTotemShell(props: NovaEsteiraCreateTotemShellPr
   const [catalogDrawerOpen, setCatalogDrawerOpen] = useState(false)
   const [activeStep, setActiveStep] = useState<JornadaStepId>('dados')
 
-  const jornadaSteps = useMemo(() => deriveJornadaStepperSteps(dados.nome, estruturaOk), [dados.nome, estruturaOk])
-
-  const pendencias = pendenciasParaResumo(dados.nome, manualRoots, manualAloc)
-  const podeCriar = estruturaOk && dados.nome.trim().length > 0
+  const basicDataError = validateWizardBasicData(dados.nome, extras)
+  const jornadaSteps = useMemo(() => deriveJornadaStepperSteps(dados.nome, estruturaOk, !basicDataError), [dados.nome, estruturaOk, basicDataError])
+  // Dados básicos têm uma única mensagem no banner, não no resumo duplicado.
+  const pendencias = pendenciasParaResumo(dados.nome, manualRoots, manualAloc, false)
+  const pendenciasCount = pendencias.length + (basicDataError ? 1 : 0)
+  const podeCriar = estruturaOk && !basicDataError
   const matrixLabel = matrixLabelFromRoots(manualRoots, matrizes)
   const totalPlannedDisplay = formatTotalPlannedMinutesDisplay(manualRoots)
   const nTarefas = manualRoots.length
@@ -217,7 +219,7 @@ export function NovaEsteiraCreateTotemShell(props: NovaEsteiraCreateTotemShellPr
       <div>
         <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-200/80">Pendências</p>
         {pendencias.length === 0 ? (
-          <p className="mt-1 text-xs text-emerald-200/90">Nada a corrigir para criar.</p>
+          basicDataError ? null : <p className="mt-1 text-xs text-emerald-200/90">Nada a corrigir para criar.</p>
         ) : (
           <ul className="mt-1 list-inside list-disc space-y-0.5 text-xs text-amber-100/95">
             {pendencias.map((p) => (
@@ -291,13 +293,15 @@ export function NovaEsteiraCreateTotemShell(props: NovaEsteiraCreateTotemShellPr
           </Chip>
           <Chip>
             Pendências:{' '}
-            <span className={pendencias.length ? 'text-amber-200' : 'text-emerald-200'}>{pendencias.length}</span>
+            <span className={pendenciasCount ? 'text-amber-200' : 'text-emerald-200'}>{pendenciasCount}</span>
           </Chip>
         </div>
 
       </header>
 
-      {submitError ? <SgpInlineBanner variant="error" message={submitError} className="mt-4" /> : null}
+      {basicDataError || submitError ? (
+        <SgpInlineBanner variant="error" message={(basicDataError || submitError)!} className="mt-4" />
+      ) : null}
       {dupHint ? <SgpInlineBanner variant="neutral" message={dupHint} className="mt-3" /> : null}
       {estruturaHint ? <SgpInlineBanner variant="neutral" message={estruturaHint} className="mt-3" /> : null}
 
@@ -311,6 +315,7 @@ export function NovaEsteiraCreateTotemShell(props: NovaEsteiraCreateTotemShellPr
             <label className="block text-sm md:col-span-2">
               <span className="text-slate-400">Nome *</span>
               <input
+                required
                 className="sgp-input-app mt-1 w-full px-3 py-2 text-slate-100"
                 value={dados.nome}
                 onChange={(ev) => setDados((d) => ({ ...d, nome: ev.target.value }))}
@@ -355,18 +360,21 @@ export function NovaEsteiraCreateTotemShell(props: NovaEsteiraCreateTotemShellPr
               />
             </label>
             <label className="block text-sm">
-              <span className="text-slate-400">Início previsto</span>
+              <span className="text-slate-400">Início previsto *</span>
               <input
                 type="date"
+                required
                 className="sgp-input-app mt-1 w-full px-3 py-2 text-slate-100"
                 value={extras.inicioPrevisto}
                 onChange={(ev) => setExtras((x) => ({ ...x, inicioPrevisto: ev.target.value }))}
               />
             </label>
             <label className="block text-sm">
-              <span className="text-slate-400">Fim previsto</span>
+              <span className="text-slate-400">Fim previsto *</span>
               <input
                 type="date"
+                required
+                min={extras.inicioPrevisto || undefined}
                 className="sgp-input-app mt-1 w-full px-3 py-2 text-slate-100"
                 value={extras.fimPrevisto}
                 onChange={(ev) => setExtras((x) => ({ ...x, fimPrevisto: ev.target.value }))}

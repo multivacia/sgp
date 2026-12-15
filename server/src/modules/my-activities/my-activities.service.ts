@@ -92,6 +92,7 @@ function mapAndSortActivities(rows: Awaited<
         row.realized_minutes === null || row.realized_minutes === ''
           ? null
           : Number(row.realized_minutes),
+      lastSessionCompletionPct: row.last_session_completion_pct ?? null,
     }
   })
 
@@ -225,6 +226,7 @@ function mapCandidateRow(
     plannedQuantity: plannedQty,
     plannedTotalMinutes: plannedTotal,
     realizedMinutes: realized,
+    lastSessionCompletionPct: row.last_session_completion_pct ?? null,
     pendingMinutes,
     isAssignedToMe: opts.isAssignedToMe,
     requiresJustification: !opts.isAssignedToMe,

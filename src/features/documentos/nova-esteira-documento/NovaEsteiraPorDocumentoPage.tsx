@@ -1,5 +1,6 @@
 import { useCallback, useState, type DragEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { validateWizardBasicData, type WizardExtras } from '../../esteiras/conveyorBasicDataExtras'
 import type { ConveyorDraft } from '../../../domain/argos/draft-v1.types'
 import type { ArgosDocumentIngestResult } from '../../../domain/argos/ingest-response.types'
 import { PageCanvas } from '../../../components/ui/PageCanvas'
@@ -70,6 +71,7 @@ export function NovaEsteiraPorDocumentoPage() {
   const [processing, setProcessing] = useState(false)
   const [ingest, setIngest] = useState<ArgosDocumentIngestResult | null>(null)
   const [editedDraft, setEditedDraft] = useState<ConveyorDraft | null>(null)
+  const [plannedDates, setPlannedDates] = useState<WizardExtras>({ inicioPrevisto: '', fimPrevisto: '' })
   const [localError, setLocalError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [reviewAcceptance, setReviewAcceptance] = useState<ReviewAcceptanceState>({})
@@ -83,6 +85,7 @@ export function NovaEsteiraPorDocumentoPage() {
     setProcessing(false)
     setIngest(null)
     setEditedDraft(null)
+    setPlannedDates({ inicioPrevisto: '', fimPrevisto: '' })
     setLocalError(null)
     setDocumentExecutionMode(null)
     setReviewAcceptance({})
@@ -102,6 +105,7 @@ export function NovaEsteiraPorDocumentoPage() {
       setProcessing(true)
       setIngest(null)
       setEditedDraft(null)
+    setPlannedDates({ inicioPrevisto: '', fimPrevisto: '' })
       setDocumentExecutionMode(null)
       setReviewAcceptance({})
       try {
@@ -173,7 +177,9 @@ export function NovaEsteiraPorDocumentoPage() {
   const isBravoV11Import =
     Boolean(ingest && isDraftV11Result(ingest) && ingest.sourceDocument?.provider === 'BRAVO')
 
+  const basicDataError = editedDraft ? validateWizardBasicData((editedDraft.suggestedDados as SuggestedForm).title ?? '', plannedDates) : null
   const canSubmit =
+    !basicDataError &&
     Boolean(editedDraft) &&
     !blockedOperationally &&
     !draftBlockedByForbiddenOperationalContent &&
@@ -182,6 +188,7 @@ export function NovaEsteiraPorDocumentoPage() {
 
   async function handleCriarEsteira() {
     if (!editedDraft) return
+    if (basicDataError) { setLocalError(null); return }
     const hasPendingRequiredReviewDecisions = !canCreateOfficialConveyor(
       ingest,
       reviewModel,
@@ -251,7 +258,13 @@ export function NovaEsteiraPorDocumentoPage() {
         bravoOsDocumentImport: isBravoV11Import,
         documentReviewAudit: auditPayload ?? undefined,
       })
-      const body = built.inputAfterStrip
+      const body = {
+        ...built.inputAfterStrip,
+        dados: {
+          ...built.inputAfterStrip.dados,
+          prazoEstimado: `Início previsto: ${plannedDates.inicioPrevisto} · Fim previsto: ${plannedDates.fimPrevisto}`,
+        },
+      }
       if (DOCUMENT_IMPORT_PAYLOAD_DIAGNOSTICS) {
         console.info({
           stage: 'document_import.create_payload.summary',
@@ -425,8 +438,8 @@ export function NovaEsteiraPorDocumentoPage() {
         />
       ) : null}
 
-      {localError ? (
-        <SgpInlineBanner variant="error" message={localError} className="mt-4 max-w-4xl" />
+      {basicDataError || localError ? (
+        <SgpInlineBanner variant="error" message={(basicDataError || localError)!} className="mt-4 max-w-4xl" />
       ) : null}
 
       <div className="mt-8 grid gap-10 lg:grid-cols-2">
@@ -579,7 +592,7 @@ export function NovaEsteiraPorDocumentoPage() {
             </p>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <Field
-                label="Nome da esteira"
+                label="Nome da esteira *"
                 value={(editedDraft.suggestedDados as SuggestedForm).title ?? ''}
                 onChange={(v) => patchSuggested({ title: v })}
               />
@@ -609,12 +622,18 @@ export function NovaEsteiraPorDocumentoPage() {
                 value={(editedDraft.suggestedDados as SuggestedForm).licensePlate ?? ''}
                 onChange={(v) => patchSuggested({ licensePlate: v })}
               />
-              <Field
-                label="Prazo estimado"
-                readOnly={isBravoV11Import}
-                value={(editedDraft.suggestedDados as SuggestedForm).estimatedDeadline ?? ''}
-                onChange={(v) => patchSuggested({ estimatedDeadline: v })}
-              />
+              <label className="block text-sm">
+                <span className="text-slate-400">Início previsto *</span>
+                <input type="date" required className="sgp-input-app mt-1 w-full px-3 py-2"
+                  value={plannedDates.inicioPrevisto}
+                  onChange={(e) => setPlannedDates(p => ({ ...p, inicioPrevisto: e.target.value }))} />
+              </label>
+              <label className="block text-sm">
+                <span className="text-slate-400">Fim previsto *</span>
+                <input type="date" required min={plannedDates.inicioPrevisto || undefined} className="sgp-input-app mt-1 w-full px-3 py-2"
+                  value={plannedDates.fimPrevisto}
+                  onChange={(e) => setPlannedDates(p => ({ ...p, fimPrevisto: e.target.value }))} />
+              </label>
               <div className="sm:col-span-2">
                 <label className="mb-1 block text-xs font-semibold text-slate-400">
                   Observações

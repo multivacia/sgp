@@ -1,5 +1,6 @@
 import type { CreateConveyorDados } from '../../domain/conveyors/conveyor.types'
 import { parseFlexibleDeadlineToDate } from '../../lib/backlog/operationalBuckets'
+import { formatIsoDateBr, isValidIsoDate } from '../../domain/operational/workDate'
 
 export type WizardExtras = {
   inicioPrevisto: string
@@ -53,12 +54,49 @@ function parseWizardPrazoRawParts(prazo: string): { inicio: string | null; fim: 
   return { inicio, fim }
 }
 
-/** Extrai YYYY-MM-DD da string civil sem Date/UTC (evita deslocamento de dia). */
-function stripToCivilDate(raw: string | null): string {
-  if (!raw) return ''
-  const trimmed = raw.trim()
-  const m = /^(\d{4}-\d{2}-\d{2})/.exec(trimmed)
-  return m?.[1] ?? trimmed
+/** Data civil estrita para filtros: não converte o horário nem aceita prazo textual livre. */
+function plannedCivilDate(raw: string | null): string {
+  const value = raw?.trim() ?? ''
+  const iso = /^(\d{4}-\d{2}-\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?$/.exec(value)
+  const br = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value)
+  const date = iso?.[1] ?? (br ? `${br[3]}-${br[2].padStart(2, '0')}-${br[1].padStart(2, '0')}` : '')
+  return isValidIsoDate(date) ? date : ''
+}
+
+/** Filtra por início previsto >= início informado e fim previsto <= fim informado.
+ * Sem filtros, mantém todas as linhas. Prazo legado datado representa apenas o fim.
+ */
+export function matchesWizardPlannedDateFilters(
+  prazoEstimado: string | null | undefined,
+  startFrom: string,
+  endTo: string,
+): boolean {
+  if (!startFrom && !endTo) return true
+  if (startFrom && endTo && startFrom > endTo) return false
+  const { start, end } = resolveWizardPlannedDates(prazoEstimado)
+  return matchesPlannedDateFilters(start, end, startFrom, endTo)
+}
+
+/** Compatibilidade apenas para mocks/API antiga sem colunas estruturadas. */
+export function resolveWizardPlannedDates(prazoEstimado: string | null | undefined) {
+  const prazo = prazoEstimado?.trim() ?? ''
+  const { inicio, fim } = parseWizardPrazoRawParts(prazo)
+  return {
+    start: plannedCivilDate(inicio),
+    end: plannedCivilDate(inicio || fim ? fim : prazo),
+  }
+}
+
+/** Comparação direta das datas DATE devolvidas pela API; não interpreta texto. */
+export function matchesPlannedDateFilters(
+  start: string | null | undefined,
+  end: string | null | undefined,
+  startFrom: string,
+  endTo: string,
+): boolean {
+  if (startFrom && endTo && startFrom > endTo) return false
+  return (!startFrom || (!!start && start >= startFrom)) &&
+    (!endTo || (!!end && end <= endTo))
 }
 
 export function stripWizardPlanningFromObservacoes(observacoes: string): string {
@@ -70,13 +108,30 @@ export function stripWizardPlanningFromObservacoes(observacoes: string): string 
 
 export function parseWizardExtrasFromPersisted(
   dados: Pick<CreateConveyorDados, 'prazoEstimado' | 'observacoes'>,
+  plannedStartDate?: string | null,
+  plannedEndDate?: string | null,
 ): WizardExtras {
-  const prazo = dados.prazoEstimado ?? ''
-  const { inicio, fim } = parseWizardPrazoRawParts(prazo)
-  return {
-    inicioPrevisto: stripToCivilDate(inicio),
-    fimPrevisto: stripToCivilDate(fim),
-  }
+  const { start, end } = plannedStartDate !== undefined || plannedEndDate !== undefined
+    ? { start: plannedStartDate ?? '', end: plannedEndDate ?? '' }
+    : resolveWizardPlannedDates(dados.prazoEstimado)
+  return { inicioPrevisto: start, fimPrevisto: end }
+}
+
+/** Validação antes de qualquer gravação da criação/alteração. */
+export function validateWizardPlannedDates(extras: WizardExtras): string | null {
+  const { inicioPrevisto: start, fimPrevisto: end } = extras
+  if (!start.trim()) return 'Informe a data de início previsto da esteira.'
+  if (!isValidIsoDate(start)) return 'Informe uma data de início previsto válida.'
+  if (!end.trim()) return 'Informe a data de fim previsto da esteira.'
+  if (!isValidIsoDate(end)) return 'Informe uma data de fim previsto válida.'
+  if (start > end) return 'O início previsto não pode ser posterior ao fim previsto.'
+  return null
+}
+
+/** Primeiro erro na ordem visual dos campos obrigatórios. */
+export function validateWizardBasicData(nome: string, extras: WizardExtras): string | null {
+  if (!nome.trim()) return 'Informe o nome da esteira.'
+  return validateWizardPlannedDates(extras)
 }
 
 export function buildDadosParaApi(
@@ -90,7 +145,7 @@ export function buildDadosParaApi(
   if (extras.fimPrevisto.trim()) {
     prazoPartes.push(`Fim previsto: ${extras.fimPrevisto.trim()}`)
   }
-  const prazoEstimado = prazoPartes.length > 0 ? prazoPartes.join(' · ') : dados.prazoEstimado
+  const prazoEstimado = prazoPartes.join(' · ')
 
   const observacoes = stripWizardPlanningFromObservacoes(dados.observacoes ?? '')
   return { ...dados, prazoEstimado, observacoes }
@@ -104,8 +159,17 @@ export type WizardPrazoDisplay = {
 
 export function parseWizardPrazoForDisplay(
   prazoEstimado: string | null | undefined,
+  plannedStartDate?: string | null,
+  plannedEndDate?: string | null,
 ): WizardPrazoDisplay {
   const prazo = (prazoEstimado ?? '').trim()
+  if (plannedStartDate !== undefined || plannedEndDate !== undefined) {
+    return {
+      inicioPrevisto: plannedStartDate ? formatIsoDateBr(plannedStartDate) : null,
+      fimPrevisto: plannedEndDate ? formatIsoDateBr(plannedEndDate) : null,
+      prazoLegado: !plannedStartDate && !plannedEndDate && prazo ? prazo : null,
+    }
+  }
   if (!prazo) {
     return { inicioPrevisto: null, fimPrevisto: null, prazoLegado: null }
   }

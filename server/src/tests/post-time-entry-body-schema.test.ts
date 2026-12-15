@@ -40,6 +40,13 @@ describe('postTimeEntryBodySchema', () => {
     ).toThrow()
   })
 
+  it('aceita evolução entre 0 e 100 independentemente da conclusão', () => {
+    expect(postTimeEntryBodySchema.parse({ minutes: 20, sessionCompletionPct: 0 })).toMatchObject({ sessionCompletionPct: 0 })
+    expect(postTimeEntryBodySchema.parse({ minutes: 20, sessionCompletionPct: 85, markAsDone: true })).toMatchObject({ sessionCompletionPct: 85, markAsDone: true })
+    expect(postTimeEntryBodySchema.parse({ minutes: 20, sessionCompletionPct: 100, markAsDone: false })).toMatchObject({ sessionCompletionPct: 100, markAsDone: false })
+    for (const pct of [-1, 101, 20.5]) expect(() => postTimeEntryBodySchema.parse({ minutes: 20, sessionCompletionPct: pct })).toThrow()
+  })
+
   it('aceita markAsDone opcional', () => {
     expect(
       postTimeEntryBodySchema.parse({ minutes: 20, markAsDone: true }),

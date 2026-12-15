@@ -23,6 +23,7 @@ export type MyActivityItem = {
   plannedQuantity: number
   plannedTotalMinutes: number
   realizedMinutes: number | null
+  lastSessionCompletionPct?: number | null
 }
 
 export type TimeEntryCandidatePreviousOpen = {
@@ -52,6 +53,7 @@ export type TimeEntryCandidateItem = {
   plannedQuantity?: number
   plannedTotalMinutes?: number
   realizedMinutes: number
+  lastSessionCompletionPct?: number | null
   pendingMinutes: number
   isAssignedToMe: boolean
   requiresJustification: boolean

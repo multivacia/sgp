@@ -36,6 +36,9 @@ export type ConveyorListItemApi = {
   completedAt: string | null
   /** Prazo estimado ao nível da esteira (texto livre / ISO) — painel operacional e atraso. */
   estimatedDeadline: string | null
+  /** Datas civis; texto legado preservado durante transição. */
+  plannedStartDate?: string | null
+  plannedEndDate?: string | null
   totalSteps: number
   /** Seção efetiva no Painel operacional (abas Operacional / Histórico). */
   panelSection: 'OPERACIONAL' | 'HISTORICO'
@@ -122,6 +125,9 @@ export type ConveyorDetailApi = {
   createdAt: string
   completedAt: string | null
   estimatedDeadline: string | null
+  /** Datas civis; texto legado preservado durante transição. */
+  plannedStartDate?: string | null
+  plannedEndDate?: string | null
   totalOptions: number
   totalAreas: number
   totalSteps: number

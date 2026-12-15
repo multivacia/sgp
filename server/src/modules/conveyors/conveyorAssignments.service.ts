@@ -272,7 +272,7 @@ export type CreateTimeEntryInput = {
   voluntaryJustificationComplement?: string | null
   /** Para evento operacional opcional após insert. */
   actorAppUserId?: string | null
-  /** Avaliação subjetiva do colaborador sobre o estado atual da atividade (0-100). Kiosk only. */
+  /** Avaliação acumulada declarada da atividade (0-100), independente da conclusão. */
   sessionCompletionPct?: number | null
   /** Colaborador indicou que a atividade está concluída. Kiosk only. */
   markAsDone?: boolean
@@ -299,6 +299,7 @@ export type CreateTimeEntryForAppUserInput = {
   voluntaryJustificationComplement?: string
   entryAt?: Date
   entryMode?: 'manual' | 'guided' | 'imported'
+  sessionCompletionPct?: number | null
   markAsDone?: boolean
 }
 
@@ -405,6 +406,8 @@ export async function serviceCreateConveyorTimeEntryForAppUser(
       entryMode: input.entryMode,
       entryOrigin: 'ASSIGNED',
       exceptionJustification: null,
+      sessionCompletionPct: input.sessionCompletionPct,
+      metadataJson: input.sessionCompletionPct != null ? { progressOrigin: 'COLLABORATOR' } : null,
       markAsDone: input.markAsDone,
       sequence: seq,
     outOfSequenceJustificationId: input.outOfSequenceJustificationId,
@@ -435,6 +438,8 @@ export async function serviceCreateConveyorTimeEntryForAppUser(
       entryMode: input.entryMode,
       entryOrigin: 'ASSIGNED',
       exceptionJustification: null,
+      sessionCompletionPct: input.sessionCompletionPct,
+      metadataJson: input.sessionCompletionPct != null ? { progressOrigin: 'COLLABORATOR' } : null,
       markAsDone: input.markAsDone,
       sequence: seq,
     outOfSequenceJustificationId: input.outOfSequenceJustificationId,
@@ -475,7 +480,9 @@ export async function serviceCreateConveyorTimeEntryForAppUser(
     entryMode: input.entryMode,
     entryOrigin: 'UNASSIGNED_EXCEPTION',
     exceptionJustification: exceptionResolved.legacyText,
-    markAsDone: input.markAsDone,
+    sessionCompletionPct: input.sessionCompletionPct,
+      metadataJson: input.sessionCompletionPct != null ? { progressOrigin: 'COLLABORATOR' } : null,
+      markAsDone: input.markAsDone,
     sequence: seq,
     outOfSequenceJustificationId: input.outOfSequenceJustificationId,
     outOfSequenceJustificationComplement: input.outOfSequenceJustificationComplement,
