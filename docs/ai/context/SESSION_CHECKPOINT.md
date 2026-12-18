@@ -1,6 +1,20 @@
-# SESSION_CHECKPOINT — SGP+ | 14/12/2026 (SP)
+# SESSION_CHECKPOINT — SGP+ | 17/12/2026 (SP)
 
-> Handoff atual. Validar HEAD, PR, CI e fonte real antes de qualquer alteração. Este documento substitui o checkpoint transitório de 11/12, preservado integralmente no commit 8cab725be81f38e8eb1f8bfc78ca4a5e38edb318 (develop). Consultar aquele checkpoint para detalhes da auditoria anterior, D01–D12, IND-01–11 e AUD-01–08; não tratar suas pendências superadas como estado atual.
+## 0. Frente ativa: treinamento em vídeo do Modo Fábrica (adicionado em 17/12/2026)
+
+> Seção nova; o handoff de 14/12 (painel operacional 1.12.8) continua válido a partir da seção 1. Validar Git antes de agir.
+
+- **Branch:** `feature/treinamento-videos-kiosk`, criada de `main` (`92819ba`) por instrução do Gustavo (a estratégia documentada usa `develop`; decidir alvo ao abrir PR). Sem PR, sem merge. Somente `docs/`; nenhum código de produção alterado.
+- **Retornos:** `docs/ai/returns/treinamento-videos-kiosk-retorno.md`, `video-demo-meus-apontamentos-retorno.md`, `prompt-avaliacao-treinamento-retorno.md`.
+- **Entregue ao Gustavo (MP4 fora do Git, reprodutíveis):** vídeo 1 "Como marcar seu trabalho no tablet" (4 demos), vídeo 2 "Extra esteira e Outra atividade", vídeo demo "Meus apontamentos" (prévia; botão injetado só na gravação). Vídeos 1 e 2 enviados à Tati para avaliação.
+- **Protótipo:** claude.ai/artifact/Wbbuh8GyMLHMC4pJTK83jB; versão versionada idêntica em `docs/treinamento/demo/meus-apontamentos/` (`index.html`, `mock-api.js` = regra da consulta, `contrato-api.md` = contrato proposto `GET /api/v1/production/me/time-entries`).
+- **Pipeline:** `docs/treinamento/pipeline/` (README em `docs/treinamento/`). Base local de gravação: dump saneado de HML 15/12 (não versionado; dono: Gustavo) + `sql/anonimizar_clientes.sql`. Snapshots: `sgp_base` (vídeo 1), `sgp_pos_video1`, `sgp_pos_video2` (6 apontamentos do João; base do vídeo de consulta). Versão parametrizada (`env.sh`) ainda não executada de ponta a ponta.
+- **Decisões do Gustavo:** nomes reais de colaboradores nos vídeos; evolução (%) obrigatória no Kiosk a partir da semana de 21/12/2026; tela "Meus apontamentos" por atividade, período por intervalo de datas + filtro de OS, previsto = total da atividade, Realizado sem Extra esteira (Extra separado), apontamentos anteriores ao período visíveis ao abrir a atividade.
+- **Achados para backlog (não implementados):** (1) Kiosk "Outra atividade" sem barra de evolução; (2) grava justificativa como texto livre (`out_of_sequence_justification`, sem `standard_justification_id`) e `entry_origin = ASSIGNED`, enquanto o web grava `UNASSIGNED_EXCEPTION`; (3) nenhuma API devolve `session_completion_pct` por apontamento; (4) HML: evolução só 100% ou nula; (5) dump "saneado" ainda continha clientes, placas e IPs.
+- **Em andamento:** avaliação independente por outra IA com `docs/treinamento/PROMPT_AVALIACAO_IA.md` (TASK_ID `avaliar-treinamento-videos-kiosk`); continuar pelas pendências que ela registrar em `docs/ai/returns/avaliar-treinamento-videos-kiosk-retorno.md`.
+- **Próximos passos:** retorno da Tati → spec de "Meus apontamentos" pelo fluxo do `AGENTS.md` (contexto → impacto → spec → implementação → testes) incluindo os achados 1–3 → regravar o vídeo com a tela real; incluir `anonimizar_clientes.sql` no saneamento da VPS.
+
+> Handoff de 14/12/2026 (frente painel operacional 1.12.8). Validar HEAD, PR, CI e fonte real antes de qualquer alteração. Este documento substitui o checkpoint transitório de 11/12, preservado integralmente no commit 8cab725be81f38e8eb1f8bfc78ca4a5e38edb318 (develop). Consultar aquele checkpoint para detalhes da auditoria anterior, D01–D12, IND-01–11 e AUD-01–08; não tratar suas pendências superadas como estado atual.
 
 ## 1. Estado Git e governança
 
