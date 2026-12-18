@@ -1,0 +1,5 @@
+playwright
+piper-tts
+huggingface_hub
+opencv-python-headless
+pillow

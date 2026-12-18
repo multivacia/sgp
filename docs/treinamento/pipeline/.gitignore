@@ -1,0 +1,14 @@
+# Gerados ou sensíveis: nunca versionar
+.test-credentials
+voices/
+audio/
+audio_*/
+rec/
+rec_*/
+stills/
+*.mp4
+*.webm
+*.wav
+*.ass
+*_sincronia.txt
+__pycache__/
