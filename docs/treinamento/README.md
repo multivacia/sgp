@@ -28,6 +28,8 @@ scripts, sem edição manual.
 | `pipeline/montar.py` | Mixagem do vídeo 1 (fala posicionada no início de cada cena) |
 | `pipeline/montar_sync.py` | Mixagem por marcadores (vídeo 2): congela a imagem quando a fala é maior que o trecho |
 | `pipeline/sincronia_extra.json` | Ajuste fino de sincronismo do vídeo 2, sem regravar |
+| `pipeline/roteiro_meus_apontamentos.py`, `gravar_meus_apontamentos.py`, `sincronia_meus.json` | Vídeo demo — prévia de "Meus apontamentos" (Kiosk real + botão injetado só na gravação) |
+| `demo/meus-apontamentos/` | Tela demo idêntica ao protótipo: `index.html` (tela), `mock-api.js` (regra da consulta), `contrato-api.md` (contrato proposto) |
 | `pipeline/sql/anonimizar_clientes.sql` | Anonimização complementar: clientes, placas e IPs |
 | `pipeline/sql/deslocar_plano.sql` | Move o último plano semanal publicado para a semana atual |
 | `pipeline/sql/preparar_exemplo.sql` | Cenários do vídeo 1 para o João (ver "Ajustes de dados") |
@@ -68,7 +70,17 @@ ROTEIRO=roteiro_extra AUDIO_DIR=audio_extra python3 gerar_voz.py
 LANG=pt_BR.UTF-8 python3 gravar_extra.py
 python3 montar_sync.py SGP_ModoFabrica_ExtraEsteira_OutraAtividade
 ./snapshot.sh sgp_pos_video2       # base com os 6 apontamentos (vídeo de consulta)
+
+# 4. Vídeo demo "Meus apontamentos" (prévia)
+./reset_db.sh sgp_pos_video2
+python3 -m http.server 5180 --bind 127.0.0.1 -d ../demo/meus-apontamentos &
+ROTEIRO=roteiro_meus_apontamentos AUDIO_DIR=audio_meus python3 gerar_voz.py
+LANG=pt_BR.UTF-8 python3 gravar_meus_apontamentos.py
+ROTEIRO=roteiro_meus_apontamentos AUDIO_DIR=audio_meus REC=rec_meus SYNC=sincronia_meus.json python3 montar_sync.py SGP_ModoFabrica_MeusApontamentos_Previa
 ```
+
+O botão "Meus apontamentos" do vídeo demo é injetado **só no navegador da gravação**; o SGP+ não tem essa
+tela ainda. Ao implementar, use `demo/meus-apontamentos/` como referência visual e `contrato-api.md` como contrato.
 
 `LANG=pt_BR.UTF-8` é necessário para a data sair como `dd/mm/aaaa` no Chrome da gravação.
 
@@ -79,7 +91,8 @@ python3 montar_sync.py SGP_ModoFabrica_ExtraEsteira_OutraAtividade
 2. Cada fala do roteiro é presa a um marcador:
    - `termina`: a fala acaba logo antes do toque, com o alvo já destacado ("Toque em Continuar").
    - `comeca`: a fala começa quando a ação começa ("Aparece um resumo. Confira.").
-3. A mixagem posiciona as falas e **congela a imagem** onde a fala precisa de mais tempo.
+3. A mixagem posiciona as falas e **congela a imagem** onde a fala precisa de mais tempo. Nenhuma ação
+   que tenha fala presa a ela começa enquanto a fala anterior ainda toca.
 4. Ajuste fino **sem regravar**: em `sincronia_extra.json`, `{"14": {"off": 0.8}}` desloca a fala 14
    em segundos. Remontar leva ~40 s. O relatório `<nome>_sincronia.txt` mostra início, duração e
    congelamentos de cada fala.

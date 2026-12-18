@@ -1,0 +1,115 @@
+1
+00:00:00,250 --> 00:00:03,407
+Esta é uma prévia da nova tela do tablet:
+
+2
+00:00:03,407 --> 00:00:04,794
+Meus apontamentos.
+
+3
+00:00:04,794 --> 00:00:07,566
+Nela você confere tudo o que marcou.
+
+4
+00:00:07,816 --> 00:00:09,081
+Entre como sempre:
+
+5
+00:00:09,081 --> 00:00:11,821
+toque no seu nome e digite a sua senha.
+
+6
+00:00:15,746 --> 00:00:18,534
+Lá em cima vai ter um botão novo:
+
+7
+00:00:18,534 --> 00:00:20,055
+Meus apontamentos.
+
+8
+00:00:20,055 --> 00:00:20,984
+Toque nele.
+
+9
+00:00:24,893 --> 00:00:27,016
+No alto aparece o resumo do período:
+
+10
+00:00:27,016 --> 00:00:32,440
+o tempo previsto das suas atividades, o tempo que você realizou, e o tempo de Extra esteira.
+
+11
+00:00:32,940 --> 00:00:36,580
+Para escolher o período, use as datas De e Até.
+
+12
+00:00:36,580 --> 00:00:39,756
+A tela já abre mostrando a última semana.
+
+13
+00:00:40,006 --> 00:00:43,280
+Vamos ver só a partir de terça-feira, dia quinze.
+
+14
+00:00:46,761 --> 00:00:50,071
+A lista mostra cada atividade em que você trabalhou:
+
+15
+00:00:50,071 --> 00:00:54,783
+a OS, quanto já está pronto, o tempo previsto, e o tempo que você apontou.
+
+16
+00:00:55,033 --> 00:00:58,342
+Para ver só uma OS, escolha o número dela aqui.
+
+17
+00:00:59,493 --> 00:01:02,360
+Para voltar a ver tudo, toque em Limpar.
+
+18
+00:01:02,610 --> 00:01:06,418
+Para ver os apontamentos de uma atividade, toque na seta.
+
+19
+00:01:09,126 --> 00:01:11,618
+Aparecem todos os apontamentos dela:
+
+20
+00:01:11,618 --> 00:01:15,008
+o dia, o tempo, e quanto ficou pronto em cada um.
+
+21
+00:01:15,008 --> 00:01:21,168
+Aqui, trinta e cinco por cento, e depois cem por cento, quando a atividade foi concluída.
+
+22
+00:01:22,468 --> 00:01:26,350
+Nesta outra atividade dá para ver a evolução ao longo dos dias:
+
+23
+00:01:26,350 --> 00:01:30,478
+quarenta por cento na terça, e oitenta e cinco por cento na quarta.
+
+24
+00:01:32,378 --> 00:01:39,167
+Apontamentos de antes do período também aparecem, mais apagados, com o aviso Antes do período.
+
+25
+00:01:39,167 --> 00:01:42,562
+Assim você vê o total já apontado na atividade.
+
+26
+00:01:42,812 --> 00:01:46,005
+Para voltar, toque em Voltar às atividades.
+
+27
+00:01:46,255 --> 00:01:46,750
+Lembre:
+
+28
+00:01:46,750 --> 00:01:50,637
+sempre informe quanto ficou pronto em cada apontamento.
+
+29
+00:01:50,637 --> 00:01:52,758
+É isso que aparece nesta tela.

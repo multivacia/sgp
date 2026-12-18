@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Kiosk · Meus apontamentos</title>
+<!-- Mesmas fontes do SGP+ (index.html / src/styles/theme.css) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Open+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#05080f}
+a{color:#d4a72c}a:hover{color:#f0c94a}
+input[type=date]::-webkit-calendar-picker-indicator{filter:invert(.8);cursor:pointer;width:22px;height:22px}
+.lista::-webkit-scrollbar{width:10px}.lista::-webkit-scrollbar-thumb{background:#1f2937;border-radius:8px}
+</style>
+<script src="./mock-api.js"></script>
+</head>
+<body>
+<!--
+  Demo da tela "Meus apontamentos" do Kiosk — idêntica ao protótipo do Claude Design.
+  Estrutura pensada para virar componentes React no SGP+ (src/features/kiosk/):
+    KioskMeusApontamentosPage  -> renderPagina()
+      KioskApontamentosHeader  -> cabecalho()
+      KioskApontamentosFiltros -> filtros()            (De, Até, OS, Limpar)
+      KioskApontamentosResumo  -> resumo()             (Previsto, Realizado, Extra esteira)
+      KioskAtividadeApontamentos -> cartaoAtividade()  (linha da atividade + apontamentos)
+        KioskApontamentoLinha  -> linhaApontamento()
+  A tela só desenha a resposta da consulta (mock-api.js = contrato-api.md).
+-->
+<div id="raiz"></div>
+<script>
+const { buscarMeusApontamentos, HOJE } = window.MeusApontamentosMock;
+const PADRAO_DE = '2026-12-11';
+const params = new URLSearchParams(location.search);
+const estado = {
+  de: PADRAO_DE, ate: HOJE, os: 'all',
+  abertos: params.get('inicio') === 'fechado' ? {} : { 'OS 7764|setup da máquina de costura eletrônica': true, 'OS 7712|Montar Laterais dianteiras': true },
+};
+
+// ---------- formatação ----------
+const DIAS_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function horas(min) { const h = Math.floor(min / 60), m = min % 60; if (!h) return m + ' min'; return m ? h + ' h ' + m + ' min' : h + ' h'; }
+function br(iso) { const [y, m, d] = iso.split('-'); return d + '/' + m + '/' + y; }
+function semana(iso) { const [y, m, d] = iso.split('-').map(Number); return DIAS_SEMANA[new Date(y, m - 1, d).getDay()]; }
+function ontem(iso) { const [y, m, d] = iso.split('-').map(Number); const t = new Date(y, m - 1, d - 1); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); }
+function rotuloDia(d) {
+  if (d === HOJE) return 'Hoje · ' + br(d).slice(0, 5);
+  if (d === ontem(HOJE)) return 'Ontem · ' + br(d).slice(0, 5);
+  const s = semana(d); return s.charAt(0).toUpperCase() + s.slice(1) + ' ' + br(d).slice(0, 5);
+}
+function textoMotivo(j) {
+  if (!j) return null;
+  const base = j.label + (j.complement ? ': ' + j.complement : '');
+  if (j.reason === 'EXCESS_TIME') return 'Acima do previsto · ' + base;
+  if (j.reason === 'OUT_OF_SEQUENCE') return 'Fora de sequência · ' + base;
+  return base;
+}
+const plural = (n, um, varios) => (n === 1 ? '1 ' + um : n + ' ' + varios);
+
+// ---------- componentes ----------
+const ROTULO = 'font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: #94a3b8';
+const ROTULO_P = 'font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #94a3b8';
+const CAMPO = "height: 56px; box-sizing: border-box; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.16); background: #0b111c; color: #f8fafc; font-family: 'Open Sans', sans-serif; font-size: 18px; color-scheme: dark";
+const CHIP = 'font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px;';
+
+function cabecalho(c) {
+  return `
+  <header style="height: 80px; box-sizing: border-box; padding: 0 16px; display: flex; align-items: center; gap: 14px; border-bottom: 1px solid rgba(255,255,255,0.07)">
+    <div style="width: 56px; height: 56px; border-radius: 14px; background: #2a2412; border: 1px solid #6b5716; display: flex; align-items: center; justify-content: center; font-family: Montserrat, sans-serif; font-weight: 700; font-size: 20px; color: #d4a72c">${esc(c.initials)}</div>
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <span style="font-weight: 600; font-size: 16px; color: #f8fafc">${esc(c.name)}</span>
+      <span style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #d4a72c">MEUS APONTAMENTOS</span>
+    </div>
+    <div style="flex-grow: 1"></div>
+    <a href="#" data-acao="voltar" style="min-height: 44px; display: inline-flex; align-items: center; gap: 8px; padding: 0 20px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.14); background: #0b111c; color: #f8fafc; font-weight: 600; font-size: 15px; text-decoration: none">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      Voltar às atividades
+    </a>
+    <a href="#" data-acao="sair" style="min-height: 44px; display: inline-flex; align-items: center; padding: 0 20px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.14); background: #0b111c; color: #f8fafc; font-weight: 600; font-size: 15px; text-decoration: none">Sair</a>
+  </header>`;
+}
+
+function filtros(opcoes) {
+  const op = [['all', 'Todas as OS']].concat(opcoes.map((o) => [o, o])).concat([['none', 'Sem OS (Extra esteira)']]);
+  return `
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="f-de" style="${ROTULO}">DE</label>
+      <input id="f-de" type="date" value="${estado.de}" style="${CAMPO}; width: 168px">
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="f-ate" style="${ROTULO}">ATÉ</label>
+      <input id="f-ate" type="date" value="${estado.ate}" style="${CAMPO}; width: 168px">
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <label for="f-os" style="${ROTULO}">OS</label>
+      <select id="f-os" style="${CAMPO}; width: 180px">
+        ${op.map(([v, l]) => `<option value="${esc(v)}"${v === estado.os ? ' selected' : ''}>${esc(l)}</option>`).join('')}
+      </select>
+    </div>
+    <button type="button" id="f-limpar" style="height: 56px; padding: 0 22px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.16); background: transparent; color: #cbd5e1; font-family: 'Open Sans', sans-serif; font-weight: 600; font-size: 16px; cursor: pointer; white-space: nowrap">Limpar</button>
+    <div style="flex-grow: 1"></div>`;
+}
+
+function resumo(s) {
+  const bloco = (rotulo, valor, cor, sub) => `
+      <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px">
+        <span style="${ROTULO}; white-space: nowrap">${rotulo}</span>
+        <span style="font-family: Montserrat, sans-serif; font-weight: 700; font-size: 23px; color: ${cor}; white-space: nowrap">${valor}</span>
+        <span style="font-size: 13px; color: #94a3b8; white-space: nowrap">${sub}</span>
+      </div>`;
+  return `
+    <div id="resumo" style="display: flex; align-items: flex-end; gap: 18px; flex-shrink: 0">
+      ${bloco('PREVISTO', s.plannedMinutes ? horas(s.plannedMinutes) : '—', '#f8fafc', plural(s.plannedActivitiesCount, 'atividade planejada', 'atividades planejadas'))}
+      ${bloco('REALIZADO', horas(s.realizedMinutes), '#d4a72c', plural(s.realizedEntriesCount, 'apontamento', 'apontamentos'))}
+      ${bloco('EXTRA ESTEIRA', s.extraMinutes ? horas(s.extraMinutes) : '—', '#7ee0d1', plural(s.extraEntriesCount, 'apontamento', 'apontamentos'))}
+    </div>`;
+}
+
+function chipsAtividade(a) {
+  const c = [];
+  if (a.kind === 'QUEUE') c.push(`<span style="${CHIP} background: #1e293b; color: #cbd5e1">Atividade da fila</span>`);
+  if (a.kind === 'EXTRA') c.push(`<span style="${CHIP} background: #0f2e2b; color: #7ee0d1">Extra esteira</span>`);
+  if (a.kind === 'UNASSIGNED') c.push(`<span style="${CHIP} background: #172554; color: #a9c7fb">Outra atividade</span>`);
+  if (a.completed) c.push(`<span style="${CHIP} background: #052e1c; color: #6ee7a8">Concluída</span>`);
+  if (a.overPlanned) c.push(`<span style="${CHIP} background: #3a2a06; color: #f3cf6b">Acima do previsto</span>`);
+  const qtd = plural(a.entriesInPeriod, 'apontamento', 'apontamentos') + ' no período' + (a.entriesBefore ? ' · ' + a.entriesBefore + ' antes' : '');
+  c.push(`<span style="font-size: 13px; color: #94a3b8">${qtd}</span>`);
+  return c.join('');
+}
+
+function linhaApontamento(e) {
+  const nota = textoMotivo(e.justification) || (e.notes ? 'Observação: ' + e.notes : '—');
+  const cor = e.justification ? '#e8c766' : '#94a3b8';
+  return `
+                <div class="apontamento" style="display: grid; grid-template-columns: 150px 110px 110px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid rgba(255,255,255,0.05); font-size: 15px; color: #e5e7eb; opacity: ${e.inPeriod ? 1 : 0.6}">
+                  <span style="display: flex; flex-direction: column; gap: 2px">${esc(rotuloDia(e.workDate))}${e.inPeriod ? '' : '<span style="font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: #94a3b8">ANTES DO PERÍODO</span>'}</span>
+                  <span style="font-weight: 700">${horas(e.minutes)}</span>
+                  <span style="display: flex; align-items: center; gap: 6px">${e.completionPct == null ? '—' : e.completionPct + '%'}${e.markAsDone ? `<span style="font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #052e1c; color: #6ee7a8">Concluiu</span>` : ''}</span>
+                  <span style="font-size: 14px; color: ${cor}">${esc(nota)}</span>
+                </div>`;
+}
+
+function cartaoAtividade(a) {
+  const aberto = !!estado.abertos[a.key];
+  const pct = a.lastCompletionPct;
+  const pronto = pct == null
+    ? `<span style="font-family: Montserrat, sans-serif; font-weight: 700; font-size: 15px; color: #94a3b8">—</span>`
+    : `<div style="display: flex; align-items: center; gap: 8px">
+                  <div style="flex-grow: 1; height: 8px; border-radius: 999px; background: #1e293b; overflow: hidden"><div style="height: 100%; width: ${pct}%; background: ${pct === 100 ? '#34d399' : '#d4a72c'}; border-radius: 999px"></div></div>
+                  <span style="font-family: Montserrat, sans-serif; font-weight: 700; font-size: 15px; color: #f8fafc; width: 44px; text-align: right">${pct}%</span>
+                </div>`;
+  const seta = aberto ? '<path d="M18 15l-6-6-6 6"/>' : '<path d="M6 9l6 6 6-6"/>';
+  const detalhe = !aberto ? '' : `
+            <div style="border-top: 1px solid rgba(255,255,255,0.07); background: #080d17; padding: 6px 18px 12px 126px; display: flex; flex-direction: column">
+              <div style="display: grid; grid-template-columns: 150px 110px 110px minmax(0, 1fr); gap: 12px; padding: 8px 0; ${ROTULO_P}">
+                <span>DATA</span><span>TEMPO</span><span>% PRONTO</span><span>MOTIVO / OBSERVAÇÃO</span>
+              </div>
+              ${a.entries.map(linhaApontamento).join('')}
+              <div style="display: flex; justify-content: flex-end; gap: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); font-size: 14px; color: #94a3b8">
+                <span>Total já apontado nesta atividade:</span>
+                <span style="font-weight: 700; color: #f8fafc">${horas(a.minutesTotal)}</span>
+                ${a.plannedMinutes ? `<span>de ${horas(a.plannedMinutes)} previstos</span>` : ''}
+              </div>
+            </div>`;
+  return `
+        <div class="atividade" data-chave="${esc(a.key)}" style="border-radius: 14px; background: #0b111c; border: 1px solid rgba(255,255,255,0.07); overflow: hidden">
+          <button type="button" data-alternar="${esc(a.key)}" aria-expanded="${aberto}" style="width: 100%; display: flex; align-items: center; gap: 16px; padding: 14px 18px; background: transparent; border: 0; color: inherit; font-family: 'Open Sans', sans-serif; text-align: left; cursor: pointer">
+            <div style="width: 92px; flex-shrink: 0; display: flex; flex-direction: column; gap: 2px">
+              <span style="${ROTULO_P}">OS</span>
+              <span style="font-family: Montserrat, sans-serif; font-weight: 700; font-size: 18px; color: #f8fafc">${esc(a.conveyorCode || 'Sem OS')}</span>
+            </div>
+            <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+              <span style="font-size: 17px; font-weight: 600; color: #f8fafc">${esc(a.title)}</span>
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">${chipsAtividade(a)}</div>
+            </div>
+            <div style="width: 130px; flex-shrink: 0; display: flex; flex-direction: column; gap: 6px">
+              <span style="${ROTULO_P}">PRONTO</span>
+              ${pronto}
+            </div>
+            <div style="width: 110px; flex-shrink: 0; text-align: right; display: flex; flex-direction: column; gap: 2px">
+              <span style="${ROTULO_P}">PREVISTO</span>
+              <span style="font-family: Montserrat, sans-serif; font-weight: 700; font-size: 18px; color: #cbd5e1">${a.plannedMinutes ? horas(a.plannedMinutes) : '—'}</span>
+            </div>
+            <div style="width: 120px; flex-shrink: 0; text-align: right; display: flex; flex-direction: column; gap: 2px">
+              <span style="${ROTULO_P}">APONTADO</span>
+              <span style="font-family: Montserrat, sans-serif; font-weight: 700; font-size: 18px; color: #d4a72c">${horas(a.minutesInPeriod)}</span>
+            </div>
+            <div style="width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 12px; border: 1px solid rgba(255,255,255,0.14); color: #cbd5e1">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${seta}</svg>
+            </div>
+          </button>${detalhe}
+        </div>`;
+}
+
+function lista(r) {
+  if (r.error) return `<p role="alert" style="margin: 24px 0; padding: 16px 20px; border-radius: 12px; border: 1px solid rgba(248,113,113,0.35); background: rgba(127,29,29,0.25); color: #fecaca; font-size: 16px">A data "De" está depois da data "Até". Ajuste o período.</p>`;
+  if (!r.data.activities.length) return `
+      <div style="margin-top: 80px; display: flex; flex-direction: column; align-items: center; gap: 10px; color: #94a3b8">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>
+        <span style="font-size: 18px">Nenhum apontamento neste período.</span>
+      </div>`;
+  return `<div style="display: flex; flex-direction: column; gap: 10px; padding-top: 12px">${r.data.activities.map(cartaoAtividade).join('')}</div>`;
+}
+
+// ---------- página ----------
+const raiz = document.getElementById('raiz');
+function renderPagina() {
+  const r = buscarMeusApontamentos({ from: estado.de, to: estado.ate, conveyor: estado.os });
+  const d = r.data || buscarMeusApontamentos({ from: '', to: '' }).data;
+  const resumoVazio = { plannedMinutes: 0, plannedActivitiesCount: 0, realizedMinutes: 0, realizedEntriesCount: 0, extraMinutes: 0, extraEntriesCount: 0 };
+  const rolagem = document.querySelector('.lista') ? document.querySelector('.lista').scrollTop : 0;
+  raiz.innerHTML = `
+<div style="width: 1280px; height: 800px; box-sizing: border-box; background: #05080f; color: #e5e7eb; font-family: 'Open Sans', system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden">
+  ${cabecalho(d.collaborator)}
+  <section aria-label="Filtros" style="padding: 18px 24px; display: flex; align-items: flex-end; gap: 14px; border-bottom: 1px solid rgba(255,255,255,0.07); background: #070c15">
+    ${filtros(d.conveyorOptions)}
+    ${resumo(r.data ? r.data.summary : resumoVazio)}
+  </section>
+  <div class="lista" style="flex-grow: 1; overflow-y: auto; padding: 8px 24px 24px">${lista(r)}</div>
+</div>`;
+  document.querySelector('.lista').scrollTop = rolagem;
+}
+
+raiz.addEventListener('change', (ev) => {
+  if (ev.target.id === 'f-de') estado.de = ev.target.value;
+  if (ev.target.id === 'f-ate') estado.ate = ev.target.value;
+  if (ev.target.id === 'f-os') estado.os = ev.target.value;
+  renderPagina();
+});
+raiz.addEventListener('click', (ev) => {
+  const alt = ev.target.closest('[data-alternar]');
+  if (alt) { const k = alt.getAttribute('data-alternar'); estado.abertos[k] = !estado.abertos[k]; renderPagina(); return; }
+  if (ev.target.closest('#f-limpar')) { estado.de = PADRAO_DE; estado.ate = HOJE; estado.os = 'all'; renderPagina(); return; }
+  const acao = ev.target.closest('[data-acao]');
+  if (acao) { ev.preventDefault(); if (acao.dataset.acao === 'voltar') history.back(); }
+});
+renderPagina();
+</script>
+</body>
+</html>

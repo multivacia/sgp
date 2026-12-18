@@ -59,6 +59,10 @@ for f in falas:
         sys.exit(f"fala {fid}: marcador '{f['ancora']}' não existe na gravação")
     off = ajustes.get(str(fid), {}).get('off', f['off'])
     m = marcas[f['ancora']]
+    # nenhuma ação começa enquanto a fala anterior ainda toca: segura a imagem logo antes da ação
+    pre = fim_anterior + FOLGA - mapear(max(m - 0.05, INICIO))
+    if pre > 0.01:
+        holds.append((max(m - 0.05, INICIO), pre))
     if f['modo'] == 'comeca':
         ponto = max(m + off, INICIO)                 # congela no início da fala
         ini = mapear(ponto)
