@@ -3,7 +3,7 @@
 - **TASK_ID:** `kiosk-v2-blocos-carro`
 - **Data/hora:** 2026-12-18 21:04 (São Paulo)
 - **Objetivo:** criar o Kiosk 2.0 (`/app/kiosk-v2`), com apontamento por carro → parte do carro → serviço, sem alterar o Kiosk atual. Spec: `docs/ai/prompts/kiosk-v2-blocos-carro.md`.
-- **Status final:** implementado e validado localmente; aguardando revisão humana. Sem PR, merge ou deploy.
+- **Status final:** incremento 2 (andamento do carro no Kiosk 2.0) implementado e validado localmente; aguardando revisão humana. Sem PR, merge ou deploy.
 - **Branch:** `feature/kiosk-v2-blocos-carro`, criada a partir de `main`. Nenhuma outra branch foi alterada.
 - **SHA inicial:** `92819ba8b96517373c4cea9a8f01baf20a8858b3` (main, merge do PR #47)
 - **SHA final:** o commit desta entrega (ver `git log -1` na branch).
@@ -107,8 +107,48 @@ Nenhuma.
 1. Revisar a branch e, se aprovado, abrir PR para `develop`.
 2. Testar em HML num tablet da fábrica (`/app/kiosk-v2`) com 1 ou 2 líderes.
 
+## Incremento 2 — andamento do carro no Kiosk 2.0 (2026-12-19)
+
+Decisões do usuário:
+- Validar o conceito primeiro só no Kiosk 2.0.
+- O número principal do andamento é a **quantidade de atividades concluídas**.
+- O colaborador vê **todas** as atividades do carro, inclusive as dos colegas, porque há dependência entre elas.
+- Atraso segue a regra do Painel Operacional (`operationalBucket`, fim previsto anterior a hoje). Não existe "parada".
+- Os erros da regra de eventos de atraso (`conveyor-delay-state.ts`) ficam para um hotfix separado, fora desta branch.
+- Dono = perfil ADMIN. Visitante sem uso.
+
+O que mudou:
+- **Backend:**
+  - O detalhe passou a devolver `plannedEndDate`, `isLate` e os totais do carro (`totalActivities`, `doneActivities`, `inProgressActivities`).
+  - Por parte, devolve `inProgressActivities`.
+  - Por atividade, devolve `isInProgress` (não concluída e com apontamento de qualquer colaborador) e `responsibleLabel` (colaboradores, principal primeiro; sem eles, "Time X").
+  - A lista de carros passou a devolver `plannedEndDate` e `isLate`.
+  - Repositório: `findPlannedEndDateByConveyor` e `listStepResponsibleNames`. Service: `isKioskV2ConveyorLate` (reusa `getOperationalBucketForConveyor`) e `formatKioskV2Responsible`.
+- **Frontend:**
+  - Selo de prazo no cartão do carro e no topo do carro ("Em atraso · fim previsto …", "Fim previsto …", "Sem fim previsto").
+  - Resumo "N de M atividades concluídas · K em andamento" no carro e "K em andamento" em cada parte.
+  - A tela da parte mostra todas as atividades por setor, na ordem estrutural, com situação (Concluída / Em andamento / Não iniciada) e responsável. As do colaborador levam o selo "Seu" e o botão Apontar.
+  - Botão "Mostrar só as minhas" / "Mostrar todas as atividades".
+  - Tempo e eficiência dos colegas não aparecem no Kiosk.
+
+Arquivos alterados no incremento: `production-kiosk-v2.{repository,service,dto}.ts`, `production-kiosk-v2.service.test.ts`, `kioskV2.types.ts`, `kioskV2Logic.ts`, `kioskV2.test.ts`, `KioskV2Flow.tsx`, `KioskV2.test.tsx`. Também `docs/ai/returns/analise-regra-atraso-retorno.md` (análise da regra de atraso, incluída nesta entrega).
+
+Validação do incremento:
+- `eslint` nos arquivos do Kiosk 2.0: OK (exit 0).
+- Build do frontend: OK. Build do backend: OK.
+- `npm test` (frontend completo): 238 arquivos, 1.610 testes. Todos passaram.
+- Backend completo: 924 passaram, 6 falharam, 511 pulados. As falhas são as mesmas 6 que já existem na `main`. Os testes do Kiosk 2.0 no backend: 9/9.
+- Ponta a ponta local com a cópia descartável da HML (navegador headless, 1180×820 e 390×844): 21 carros, 12 em atraso.
+  - GLO GTI 2000 (OS 7764): 42 de 108 concluídas, 20 em andamento, "Sem fim previsto".
+  - Parte Carpete: 5 de 17 concluídas, 4 em andamento; atividades dos colegas com "Time Tapeceiro" / "Time Ajudante".
+
+Ressalvas do incremento:
+- Como a maioria das alocações é por time, o responsável aparece quase sempre como "Time X".
+- A regra de atraso marca carro com tudo concluído, mas não finalizado (ex.: Fusca Vermelha OS 7744, 13/13). Fica como está, por decisão do usuário.
+- A visão da gestão no tablet (só leitura, com tempo e eficiência) ficou no mockup do canvas e não foi implementada.
+
 ## Estado final
 
 - `git status`: limpo após o commit (ver resposta final).
-- Commit/push: commit único na branch `feature/kiosk-v2-blocos-carro`, enviado para `origin`. Sem PR.
+- Commit/push: commits na branch `feature/kiosk-v2-blocos-carro`, enviados para `origin` (incremento 1: `15bfc59`; incremento 2: commit seguinte). Sem PR.
 - Uso/tokens disponíveis: INDISPONÍVEL — a sessão não fornece métrica confiável.

@@ -55,12 +55,18 @@ export function kioskV2BlockProgressPct(block: Pick<KioskV2Block, 'doneActivitie
 
 export type KioskV2SectorGroup = { sectorTitle: string; activities: KioskV2Activity[] }
 
-/** Serviços abertos do colaborador na parte, agrupados por setor na ordem estrutural. */
-export function groupKioskV2MyActivitiesBySector(block: KioskV2Block): KioskV2SectorGroup[] {
+/**
+ * Atividades da parte agrupadas por setor, na ordem estrutural (há dependência entre elas).
+ * `onlyMine`: só os serviços abertos do colaborador.
+ */
+export function groupKioskV2ActivitiesBySector(
+  block: KioskV2Block,
+  onlyMine: boolean,
+): KioskV2SectorGroup[] {
   const groups: KioskV2SectorGroup[] = []
   const index = new Map<string, KioskV2SectorGroup>()
   for (const a of block.activities) {
-    if (!a.isMine || a.isDone) continue
+    if (onlyMine && (!a.isMine || a.isDone)) continue
     let g = index.get(a.sectorTitle)
     if (!g) {
       g = { sectorTitle: a.sectorTitle, activities: [] }
@@ -72,9 +78,36 @@ export function groupKioskV2MyActivitiesBySector(block: KioskV2Block): KioskV2Se
   return groups
 }
 
-/** Serviços abertos de outros colegas na parte. */
-export function countKioskV2OthersOpen(block: KioskV2Block): number {
-  return block.activities.filter((a) => !a.isMine && !a.isDone).length
+export type KioskV2ActivityStatus = 'done' | 'in_progress' | 'not_started'
+
+export function kioskV2ActivityStatus(
+  a: Pick<KioskV2Activity, 'isDone' | 'isInProgress'>,
+): KioskV2ActivityStatus {
+  if (a.isDone) return 'done'
+  return a.isInProgress ? 'in_progress' : 'not_started'
+}
+
+export const KIOSK_V2_STATUS_LABEL: Record<KioskV2ActivityStatus, string> = {
+  done: 'Concluída',
+  in_progress: 'Em andamento',
+  not_started: 'Não iniciada',
+}
+
+/** "Em atraso · fim previsto 04/12/2026", "Fim previsto 18/12/2026" ou "Sem fim previsto". */
+export function formatKioskV2Deadline(
+  c: { plannedEndDate: string | null; isLate: boolean },
+): string {
+  const d = c.plannedEndDate && /^\d{4}-\d{2}-\d{2}$/.test(c.plannedEndDate)
+    ? `${c.plannedEndDate.slice(8, 10)}/${c.plannedEndDate.slice(5, 7)}/${c.plannedEndDate.slice(0, 4)}`
+    : null
+  if (!d) return 'Sem fim previsto'
+  return c.isLate ? `Em atraso · fim previsto ${d}` : `Fim previsto ${d}`
+}
+
+export function formatKioskV2CarProgress(
+  c: { doneActivities: number; totalActivities: number; inProgressActivities: number },
+): string {
+  return `${c.doneActivities} de ${c.totalActivities} atividades concluídas · ${c.inProgressActivities} em andamento`
 }
 
 /** 100% sugere concluir (não conclui sozinho — regra definitiva de 2026-12). */

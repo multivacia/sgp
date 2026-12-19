@@ -38,6 +38,8 @@ function activity(p: Partial<KioskV2Activity> = {}): KioskV2Activity {
     isMine: true,
     myRealizedMinutes: 0,
     stepRealizedMinutes: 0,
+    isInProgress: false,
+    responsibleLabel: 'João',
     excessCheckPlannedMinutes: null,
     lastSessionCompletionPct: null,
     canPointTime: true,
@@ -65,16 +67,32 @@ const detail: KioskV2ConveyorDetail = {
   conveyorCode: null,
   conveyorName: 'OS 7764',
   vehicleLabel: 'GOL GTI',
+  plannedEndDate: '2026-12-04',
+  isLate: true,
+  totalActivities: 3,
+  doneActivities: 1,
+  inProgressActivities: 0,
   blocks: [
     {
       taskNodeId: 'opt-1',
       position: 1,
       title: 'CINTOS',
       rawTitle: '5 - CINTOS',
-      totalActivities: 1,
+      totalActivities: 2,
       doneActivities: 0,
+      inProgressActivities: 1,
       myOpenActivities: 1,
-      activities: [activity()],
+      activities: [
+        activity(),
+        activity({
+          stepNodeId: 'step-colega',
+          activityTitle: 'Instalação do cinto traseiro',
+          isMine: false,
+          canPointTime: false,
+          isInProgress: true,
+          responsibleLabel: 'Time Montagem',
+        }),
+      ],
     },
     {
       taskNodeId: 'opt-2',
@@ -83,6 +101,7 @@ const detail: KioskV2ConveyorDetail = {
       rawTitle: '16 - VOLANTE',
       totalActivities: 1,
       doneActivities: 1,
+      inProgressActivities: 0,
       myOpenActivities: 0,
       activities: [activity({ stepNodeId: 'step-2', isDone: true, isMine: false })],
     },
@@ -99,6 +118,8 @@ beforeEach(() => {
       vehicleLabel: 'GOL GTI',
       myOpenActivities: 1,
       myLastEntryAt: null,
+      plannedEndDate: '2026-12-04',
+      isLate: true,
     },
   ])
   mocks.getProductionKioskV2Conveyor.mockResolvedValue(detail)
@@ -192,16 +213,25 @@ describe('KioskV2TimeEntryForm', () => {
 describe('KioskV2Flow', () => {
   it('navega carro → partes → serviço → apontamento, toca o som e mostra o aviso', async () => {
     render(<KioskV2Flow collaborator={collaborator} onExit={vi.fn()} />)
-    fireEvent.click(await screen.findByRole('button', { name: /GOL GTI/ }))
+    expect(await screen.findByText('Em atraso · fim previsto 04/12/2026')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /GOL GTI/ }))
     expect(mocks.getProductionKioskV2Conveyor).toHaveBeenCalledWith('conv-1')
 
     await screen.findByText('CINTOS')
+    expect(screen.getByText('1 de 3 atividades concluídas · 0 em andamento')).toBeTruthy()
     expect(screen.getByText('VOLANTE')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Esconder partes sem serviço meu' }))
     expect(screen.queryByText('VOLANTE')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: /CINTOS/ }))
-    fireEvent.click(await screen.findByRole('button', { name: /Instalação do cinto/ }))
+    // vê também a atividade do colega (dependência), só leitura, com responsável e situação
+    expect(await screen.findByText('Instalação do cinto traseiro')).toBeTruthy()
+    expect(screen.getByText('Time Montagem')).toBeTruthy()
+    expect(screen.getByText('Em andamento')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Instalação do cinto traseiro/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar só as minhas' }))
+    expect(screen.queryByText('Instalação do cinto traseiro')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Instalação do cinto de 3 pontos/ }))
     fireEvent.click(screen.getByRole('button', { name: '30 min' }))
     fireEvent.click(screen.getByRole('button', { name: /100%/ }))
     fireEvent.click(screen.getByRole('button', { name: /Salvar e concluir atividade/ }))

@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { KioskV2Activity, KioskV2Block } from './kioskV2.types'
 import {
-  countKioskV2OthersOpen,
   filterKioskV2Blocks,
+  formatKioskV2CarProgress,
+  formatKioskV2Deadline,
   formatKioskV2LastEntry,
   formatKioskV2Minutes,
   formatKioskV2MyCount,
-  groupKioskV2MyActivitiesBySector,
+  groupKioskV2ActivitiesBySector,
+  kioskV2ActivityStatus,
   kioskV2BlockProgressPct,
   kioskV2JustificationRuleInput,
   kioskV2NeedsLowPctConfirm,
@@ -29,6 +31,8 @@ function act(p: Partial<KioskV2Activity>): KioskV2Activity {
     isMine: true,
     myRealizedMinutes: 0,
     stepRealizedMinutes: 0,
+    isInProgress: false,
+    responsibleLabel: null,
     excessCheckPlannedMinutes: null,
     lastSessionCompletionPct: null,
     canPointTime: true,
@@ -49,6 +53,7 @@ function block(p: Partial<KioskV2Block>): KioskV2Block {
     rawTitle: '4 - TETO',
     totalActivities: 0,
     doneActivities: 0,
+    inProgressActivities: 0,
     myOpenActivities: 0,
     activities: [],
     ...p,
@@ -130,7 +135,7 @@ describe('kioskV2Logic', () => {
     expect(kioskV2BlockProgressPct({ doneActivities: 0, totalActivities: 0 })).toBe(0)
   })
 
-  it('agrupa só os serviços abertos do colaborador, por setor, na ordem', () => {
+  it('agrupa por setor na ordem: todas as atividades ou só as minhas abertas', () => {
     const b = block({
       activities: [
         act({ stepNodeId: '1', sectorTitle: 'CORTE' }),
@@ -140,13 +145,36 @@ describe('kioskV2Logic', () => {
         act({ stepNodeId: '5', sectorTitle: 'COSTURA', isMine: false }),
       ],
     })
-    expect(
-      groupKioskV2MyActivitiesBySector(b).map((g) => [g.sectorTitle, g.activities.map((a) => a.stepNodeId)]),
-    ).toEqual([
+    const ids = (onlyMine: boolean) =>
+      groupKioskV2ActivitiesBySector(b, onlyMine).map((g) => [
+        g.sectorTitle,
+        g.activities.map((a) => a.stepNodeId),
+      ])
+    expect(ids(true)).toEqual([
       ['CORTE', ['1', '3']],
       ['COLAGEM', ['2']],
     ])
-    expect(countKioskV2OthersOpen(b)).toBe(1)
+    expect(ids(false)).toEqual([
+      ['CORTE', ['1', '3', '4']],
+      ['COLAGEM', ['2']],
+      ['COSTURA', ['5']],
+    ])
+  })
+
+  it('situação da atividade e textos de prazo e progresso do carro', () => {
+    expect(kioskV2ActivityStatus({ isDone: true, isInProgress: false })).toBe('done')
+    expect(kioskV2ActivityStatus({ isDone: false, isInProgress: true })).toBe('in_progress')
+    expect(kioskV2ActivityStatus({ isDone: false, isInProgress: false })).toBe('not_started')
+    expect(formatKioskV2Deadline({ plannedEndDate: '2026-12-04', isLate: true })).toBe(
+      'Em atraso · fim previsto 04/12/2026',
+    )
+    expect(formatKioskV2Deadline({ plannedEndDate: '2026-12-18', isLate: false })).toBe(
+      'Fim previsto 18/12/2026',
+    )
+    expect(formatKioskV2Deadline({ plannedEndDate: null, isLate: false })).toBe('Sem fim previsto')
+    expect(
+      formatKioskV2CarProgress({ doneActivities: 42, totalActivities: 108, inProgressActivities: 20 }),
+    ).toBe('42 de 108 atividades concluídas · 20 em andamento')
   })
 
   it('100% só sugere concluir; concluir abaixo de 80% pede confirmação', () => {

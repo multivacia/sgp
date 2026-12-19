@@ -1,6 +1,7 @@
 import type pg from 'pg'
 import { AppError } from '../../shared/errors/AppError.js'
 import { ErrorCodes } from '../../shared/errors/errorCodes.js'
+import { getOperationalBucketForConveyor } from '../../shared/operationalBucket.js'
 import { sumRealizedMinutesByStepForConveyor } from '../conveyors/conveyorNodeWorkload.repository.js'
 import type { TimeEntryCandidateItemApi } from '../my-activities/my-activities.dto.js'
 import { serviceListTimeEntryCandidates } from '../my-activities/my-activities.service.js'
@@ -13,6 +14,8 @@ import type {
 import {
   findKioskV2ConveyorHeader,
   findLastTimeEntryAtByConveyorForCollaborator,
+  findPlannedEndDateByConveyor,
+  listStepResponsibleNames,
   listKioskV2ConveyorStructure,
   listPublishedPlanMinutesByStepForCollaborator,
   type KioskV2StructureNodeRow,
@@ -51,9 +54,20 @@ export async function collectKioskV2Candidates(
 }
 
 /** Agrupa candidatos por esteira e ordena: último apontamento desc, depois mais atividades. */
+/** Atraso pela regra do Painel Operacional (`operationalBucket`): fim previsto < hoje e não finalizada. */
+export function isKioskV2ConveyorLate(
+  operationalStatus: string,
+  plannedEndDate: string | null,
+  now: Date = new Date(),
+): boolean {
+  return getOperationalBucketForConveyor(operationalStatus, null, now, plannedEndDate) === 'em_atraso'
+}
+
 export function buildKioskV2ConveyorList(
   candidates: TimeEntryCandidateItemApi[],
   lastEntryAtByConveyor: Map<string, string>,
+  deadlines: Map<string, { operationalStatus: string; plannedEndDate: string | null }> = new Map(),
+  now: Date = new Date(),
 ): KioskV2ConveyorSummaryApi[] {
   const byConveyor = new Map<string, KioskV2ConveyorSummaryApi>()
   for (const c of candidates) {
@@ -70,6 +84,11 @@ export function buildKioskV2ConveyorList(
       vehicleLabel: c.vehicleLabel?.trim() ? c.vehicleLabel.trim() : null,
       myOpenActivities: 1,
       myLastEntryAt: lastEntryAtByConveyor.get(c.conveyorId) ?? null,
+      plannedEndDate: deadlines.get(c.conveyorId)?.plannedEndDate ?? null,
+      isLate: (() => {
+        const d = deadlines.get(c.conveyorId)
+        return d ? isKioskV2ConveyorLate(d.operationalStatus, d.plannedEndDate, now) : false
+      })(),
     })
   }
   return [...byConveyor.values()].sort((a, b) => {
@@ -89,12 +108,25 @@ export function stripTaskNumberPrefix(name: string): string {
 
 const DONE_STATUSES = new Set(['COMPLETED', 'ABORTED'])
 
+/** "João", "João e Maria", "João + 2" ou, sem colaborador, "Time Montagem". */
+export function formatKioskV2Responsible(
+  r: { collaborators: string[]; teams: string[] } | undefined,
+): string | null {
+  if (!r) return null
+  if (r.collaborators.length === 1) return r.collaborators[0]
+  if (r.collaborators.length === 2) return `${r.collaborators[0]} e ${r.collaborators[1]}`
+  if (r.collaborators.length > 2) return `${r.collaborators[0]} + ${r.collaborators.length - 1}`
+  if (r.teams.length > 0) return r.teams.map((t) => `Time ${t}`).join(', ')
+  return null
+}
+
 /** Monta as partes do carro (OPTION), com setores (AREA) e atividades (STEP) na ordem estrutural. */
 export function buildKioskV2Blocks(input: {
   structure: KioskV2StructureNodeRow[]
   candidates: TimeEntryCandidateItemApi[]
   stepRealizedMinutes: Map<string, number>
   excessCheckPlannedMinutes: Map<string, number>
+  responsibles?: Map<string, { collaborators: string[]; teams: string[] }>
 }): KioskV2BlockApi[] {
   const candidateByStep = new Map<string, TimeEntryCandidateItemApi>()
   for (const c of input.candidates) {
@@ -128,6 +160,7 @@ export function buildKioskV2Blocks(input: {
       for (const step of steps) {
         const cand = candidateByStep.get(step.id)
         const isDone = DONE_STATUSES.has(step.operational_status ?? '')
+        const stepRealized = input.stepRealizedMinutes.get(step.id) ?? 0
         activities.push({
           stepNodeId: step.id,
           activityTitle: step.name.trim(),
@@ -136,7 +169,9 @@ export function buildKioskV2Blocks(input: {
           isDone,
           isMine: Boolean(cand) && !isDone,
           myRealizedMinutes: cand?.realizedMinutes ?? 0,
-          stepRealizedMinutes: input.stepRealizedMinutes.get(step.id) ?? 0,
+          stepRealizedMinutes: stepRealized,
+          isInProgress: !isDone && stepRealized > 0,
+          responsibleLabel: formatKioskV2Responsible(input.responsibles?.get(step.id)),
           excessCheckPlannedMinutes: input.excessCheckPlannedMinutes.get(step.id) ?? null,
           lastSessionCompletionPct: cand?.lastSessionCompletionPct ?? null,
           canPointTime: cand ? cand.canPointTime : false,
@@ -160,6 +195,7 @@ export function buildKioskV2Blocks(input: {
       rawTitle: opt.name.trim(),
       totalActivities: activities.length,
       doneActivities: activities.filter((a) => a.isDone).length,
+      inProgressActivities: activities.filter((a) => a.isInProgress).length,
       myOpenActivities: activities.filter((a) => a.isMine).length,
       activities,
     })
@@ -173,12 +209,11 @@ export async function serviceListKioskV2Conveyors(
 ): Promise<KioskV2ConveyorSummaryApi[]> {
   const candidates = await collectKioskV2Candidates(pool, collaboratorId)
   const conveyorIds = [...new Set(candidates.map((c) => c.conveyorId))]
-  const lastEntry = await findLastTimeEntryAtByConveyorForCollaborator(
-    pool,
-    collaboratorId,
-    conveyorIds,
-  )
-  return buildKioskV2ConveyorList(candidates, lastEntry)
+  const [lastEntry, deadlines] = await Promise.all([
+    findLastTimeEntryAtByConveyorForCollaborator(pool, collaboratorId, conveyorIds),
+    findPlannedEndDateByConveyor(pool, conveyorIds),
+  ])
+  return buildKioskV2ConveyorList(candidates, lastEntry, deadlines)
 }
 
 export async function serviceGetKioskV2Conveyor(
@@ -189,23 +224,31 @@ export async function serviceGetKioskV2Conveyor(
   if (!header || !KIOSK_V2_CONVEYOR_STATUSES.has(header.operational_status)) {
     throw new AppError('Esteira não encontrada.', 404, ErrorCodes.NOT_FOUND)
   }
-  const [structure, allCandidates, stepRealized, excessPlanned] = await Promise.all([
+  const [structure, allCandidates, stepRealized, excessPlanned, responsibles] = await Promise.all([
     listKioskV2ConveyorStructure(pool, input.conveyorId),
     collectKioskV2Candidates(pool, input.collaboratorId),
     sumRealizedMinutesByStepForConveyor(pool, input.conveyorId),
     listPublishedPlanMinutesByStepForCollaborator(pool, input),
+    listStepResponsibleNames(pool, input.conveyorId),
   ])
   const candidates = allCandidates.filter((c) => c.conveyorId === input.conveyorId)
+  const blocks = buildKioskV2Blocks({
+    structure,
+    candidates,
+    stepRealizedMinutes: stepRealized,
+    excessCheckPlannedMinutes: excessPlanned,
+    responsibles,
+  })
   return {
     conveyorId: header.id,
     conveyorCode: header.code,
     conveyorName: header.name,
     vehicleLabel: header.vehicle?.trim() ? header.vehicle.trim() : null,
-    blocks: buildKioskV2Blocks({
-      structure,
-      candidates,
-      stepRealizedMinutes: stepRealized,
-      excessCheckPlannedMinutes: excessPlanned,
-    }),
+    plannedEndDate: header.planned_end_date,
+    isLate: isKioskV2ConveyorLate(header.operational_status, header.planned_end_date),
+    totalActivities: blocks.reduce((t, b) => t + b.totalActivities, 0),
+    doneActivities: blocks.reduce((t, b) => t + b.doneActivities, 0),
+    inProgressActivities: blocks.reduce((t, b) => t + b.inProgressActivities, 0),
+    blocks,
   }
 }

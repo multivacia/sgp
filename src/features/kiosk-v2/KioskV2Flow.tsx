@@ -6,14 +6,18 @@ import type {
   KioskV2ConveyorSummary,
 } from '../../domain/production/kioskV2.types'
 import {
-  countKioskV2OthersOpen,
   filterKioskV2Blocks,
+  formatKioskV2CarProgress,
+  formatKioskV2Deadline,
   formatKioskV2LastEntry,
   formatKioskV2Minutes,
   formatKioskV2MyCount,
-  groupKioskV2MyActivitiesBySector,
+  groupKioskV2ActivitiesBySector,
+  KIOSK_V2_STATUS_LABEL,
+  kioskV2ActivityStatus,
   kioskV2BlockProgressPct,
   resolveKioskV2CarTitle,
+  type KioskV2ActivityStatus,
 } from '../../domain/production/kioskV2Logic'
 import {
   KIOSK_V2_CAR_ICON_URL,
@@ -40,6 +44,25 @@ type Screen =
 
 const backButton = 'sgp-cta-secondary min-h-12 shrink-0 px-5'
 
+const STATUS_CLASS: Record<KioskV2ActivityStatus, string> = {
+  done: 'bg-emerald-500/15 text-emerald-300',
+  in_progress: 'bg-sky-500/15 text-sky-300',
+  not_started: 'bg-white/[0.06] text-slate-300',
+}
+
+function DeadlineBadge({ plannedEndDate, isLate }: { plannedEndDate: string | null; isLate: boolean }) {
+  const cls = isLate
+    ? 'bg-rose-500/15 text-rose-200'
+    : plannedEndDate
+      ? 'bg-emerald-500/10 text-emerald-200'
+      : 'bg-white/[0.06] text-slate-300'
+  return (
+    <span className={`self-start rounded-lg px-2.5 py-1 text-sm font-bold ${cls}`}>
+      {formatKioskV2Deadline({ plannedEndDate, isLate })}
+    </span>
+  )
+}
+
 function errorMessage(e: unknown, fallback: string): string {
   return e instanceof ApiError ? e.message : fallback
 }
@@ -52,6 +75,7 @@ export function KioskV2Flow({ collaborator, onExit }: Props) {
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailError, setDetailError] = useState<string | null>(null)
   const [showAll, setShowAll] = useState(true)
+  const [onlyMine, setOnlyMine] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
 
   const loadCars = useCallback(async () => {
@@ -87,6 +111,7 @@ export function KioskV2Flow({ collaborator, onExit }: Props) {
   function openCar(car: KioskV2ConveyorSummary) {
     setDetail(null)
     setShowAll(true)
+    setOnlyMine(false)
     go({ view: 'blocks' })
     void loadDetail(car.conveyorId)
   }
@@ -186,6 +211,7 @@ export function KioskV2Flow({ collaborator, onExit }: Props) {
                         <span className="text-sm text-slate-400">
                           {formatKioskV2LastEntry(car.myLastEntryAt)}
                         </span>
+                        <DeadlineBadge plannedEndDate={car.plannedEndDate} isLate={car.isLate} />
                       </span>
                     </button>
                   ))}
@@ -231,6 +257,10 @@ export function KioskV2Flow({ collaborator, onExit }: Props) {
                   {showAll ? 'Esconder partes sem serviço meu' : 'Mostrar todas as partes'}
                 </button>
               </div>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-white/[0.07] bg-white/[0.03] px-4 py-3 text-base text-slate-200">
+                <DeadlineBadge plannedEndDate={detail.plannedEndDate} isLate={detail.isLate} />
+                <span className="font-semibold">{formatKioskV2CarProgress(detail)}</span>
+              </div>
               {detailLoading ? <p className="text-sm text-slate-400">Atualizando…</p> : null}
               <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3">
                 {filterKioskV2Blocks(detail.blocks, showAll).map((b) => {
@@ -262,6 +292,11 @@ export function KioskV2Flow({ collaborator, onExit }: Props) {
                       <span className="text-sm text-slate-400">
                         {b.doneActivities} de {b.totalActivities} prontos
                       </span>
+                      {b.inProgressActivities > 0 ? (
+                        <span className="text-sm font-semibold text-sky-300">
+                          {b.inProgressActivities} em andamento
+                        </span>
+                      ) : null}
                       <span className="block h-1.5 overflow-hidden rounded-full bg-white/10">
                         <span
                           className="block h-1.5 rounded-full bg-emerald-500"
@@ -290,65 +325,103 @@ export function KioskV2Flow({ collaborator, onExit }: Props) {
                     <h1 className="font-heading text-2xl font-bold text-white">{block.title}</h1>
                   </div>
                 </div>
-                {groupKioskV2MyActivitiesBySector(block).length === 0 ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-base text-slate-300">
+                    {block.doneActivities} de {block.totalActivities} concluídas
+                    {block.inProgressActivities > 0
+                      ? ` · ${block.inProgressActivities} em andamento`
+                      : ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setOnlyMine((v) => !v)}
+                    className="min-h-12 rounded-xl border border-sky-600/60 bg-sky-950/40 px-4 text-sm font-bold text-sky-100"
+                  >
+                    {onlyMine ? 'Mostrar todas as atividades' : 'Mostrar só as minhas'}
+                  </button>
+                </div>
+                {groupKioskV2ActivitiesBySector(block, onlyMine).length === 0 ? (
                   <p className="text-lg text-slate-400">Você não tem serviço em aberto nesta parte.</p>
                 ) : (
-                  groupKioskV2MyActivitiesBySector(block).map((g) => (
+                  groupKioskV2ActivitiesBySector(block, onlyMine).map((g) => (
                     <section key={g.sectorTitle} className="flex flex-col gap-2.5">
                       <h2 className="text-sm font-extrabold uppercase tracking-widest text-sky-300">
                         {g.sectorTitle}
                       </h2>
-                      {g.activities.map((a) =>
-                        a.canPointTime ? (
-                          <button
-                            key={a.stepNodeId}
-                            type="button"
-                            onClick={() =>
-                              go({ view: 'form', taskNodeId: block.taskNodeId, stepNodeId: a.stepNodeId })
-                            }
-                            className="flex min-h-20 items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-left transition active:scale-[0.99]"
+                      {g.activities.map((a) => {
+                        const status = kioskV2ActivityStatus(a)
+                        const statusChip = (
+                          <span
+                            className={`rounded-lg px-2.5 py-1 text-xs font-bold ${STATUS_CLASS[status]}`}
                           >
-                            <span className="flex flex-1 flex-col gap-1">
-                              <span className="text-lg font-bold leading-snug text-white">
-                                {a.activityTitle}
-                              </span>
-                              <span className="text-sm text-slate-300">
-                                Previsto {formatKioskV2Minutes(a.plannedMinutes)} ·{' '}
-                                {a.myRealizedMinutes > 0
-                                  ? `Você apontou ${formatKioskV2Minutes(a.myRealizedMinutes)}`
-                                  : 'Você ainda não apontou'}
-                              </span>
-                              {a.requiresOutOfSequenceJustification ? (
-                                <span className="text-sm text-amber-300">
-                                  Há serviços anteriores em aberto
+                            {KIOSK_V2_STATUS_LABEL[status]}
+                          </span>
+                        )
+                        const who = a.responsibleLabel ?? 'Sem responsável'
+                        if (a.isMine && !a.isDone && a.canPointTime) {
+                          return (
+                            <button
+                              key={a.stepNodeId}
+                              type="button"
+                              onClick={() =>
+                                go({ view: 'form', taskNodeId: block.taskNodeId, stepNodeId: a.stepNodeId })
+                              }
+                              className="flex min-h-20 items-center gap-4 rounded-2xl border border-sgp-gold/40 bg-white/[0.05] p-4 text-left transition active:scale-[0.99]"
+                            >
+                              <span className="flex flex-1 flex-col gap-1">
+                                <span className="flex flex-wrap items-center gap-2">
+                                  <span className="rounded-lg bg-sgp-gold/20 px-2.5 py-1 text-xs font-extrabold text-sgp-gold">
+                                    Seu
+                                  </span>
+                                  {statusChip}
                                 </span>
-                              ) : null}
-                            </span>
-                            <span className="shrink-0 rounded-xl bg-sgp-gold px-4 py-2.5 font-extrabold text-sgp-void">
-                              Apontar
-                            </span>
-                          </button>
-                        ) : (
+                                <span className="text-lg font-bold leading-snug text-white">
+                                  {a.activityTitle}
+                                </span>
+                                <span className="text-sm text-slate-300">
+                                  {who} · Previsto {formatKioskV2Minutes(a.plannedMinutes)} ·{' '}
+                                  {a.myRealizedMinutes > 0
+                                    ? `Você apontou ${formatKioskV2Minutes(a.myRealizedMinutes)}`
+                                    : 'Você ainda não apontou'}
+                                </span>
+                                {a.requiresOutOfSequenceJustification ? (
+                                  <span className="text-sm text-amber-300">
+                                    Há serviços anteriores em aberto
+                                  </span>
+                                ) : null}
+                              </span>
+                              <span className="shrink-0 rounded-xl bg-sgp-gold px-4 py-2.5 font-extrabold text-sgp-void">
+                                Apontar
+                              </span>
+                            </button>
+                          )
+                        }
+                        return (
                           <div
                             key={a.stepNodeId}
-                            className="flex min-h-20 flex-col justify-center gap-1 rounded-2xl border border-white/10 bg-white/[0.02] p-4 opacity-70"
+                            className="flex min-h-16 flex-col justify-center gap-1 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4"
                           >
-                            <span className="text-lg font-bold text-slate-200">{a.activityTitle}</span>
-                            <span className="text-sm text-amber-300">
-                              {a.blockingReason ?? 'Apontamento bloqueado para esta atividade.'}
+                            <span className="flex flex-wrap items-center gap-2">
+                              {a.isMine ? (
+                                <span className="rounded-lg bg-sgp-gold/20 px-2.5 py-1 text-xs font-extrabold text-sgp-gold">
+                                  Seu
+                                </span>
+                              ) : null}
+                              {statusChip}
                             </span>
+                            <span className="text-base font-semibold text-slate-200">{a.activityTitle}</span>
+                            <span className="text-sm text-slate-400">{who}</span>
+                            {a.isMine && !a.isDone && !a.canPointTime ? (
+                              <span className="text-sm text-amber-300">
+                                {a.blockingReason ?? 'Apontamento bloqueado para esta atividade.'}
+                              </span>
+                            ) : null}
                           </div>
-                        ),
-                      )}
+                        )
+                      })}
                     </section>
                   ))
                 )}
-                {countKioskV2OthersOpen(block) > 0 ? (
-                  <p className="text-sm text-slate-400">
-                    Esta parte tem mais {countKioskV2OthersOpen(block)} serviços em aberto de outros
-                    colegas.
-                  </p>
-                ) : null}
               </>
             ) : (
               <button type="button" onClick={() => go({ view: 'blocks' })} className={backButton}>

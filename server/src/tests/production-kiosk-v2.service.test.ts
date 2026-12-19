@@ -3,6 +3,8 @@ import type { TimeEntryCandidateItemApi } from '../modules/my-activities/my-acti
 import {
   buildKioskV2Blocks,
   buildKioskV2ConveyorList,
+  formatKioskV2Responsible,
+  isKioskV2ConveyorLate,
   stripTaskNumberPrefix,
 } from '../modules/production/production-kiosk-v2.service.js'
 import type { KioskV2StructureNodeRow } from '../modules/production/production-kiosk-v2.repository.js'
@@ -81,6 +83,8 @@ describe('buildKioskV2ConveyorList', () => {
       vehicleLabel: 'GOL GTS',
       myOpenActivities: 2,
       myLastEntryAt: null,
+      plannedEndDate: null,
+      isLate: false,
     })
     expect(JSON.stringify(list)).not.toContain('CLIENTE')
     expect(JSON.stringify(list)).not.toContain('AAA0000')
@@ -108,9 +112,43 @@ describe('buildKioskV2ConveyorList', () => {
     ])
   })
 
+  it('marca atraso pela regra do Painel Operacional (fim previsto < hoje)', () => {
+    const now = new Date('2026-12-18T12:00:00-03:00')
+    const list = buildKioskV2ConveyorList(
+      [
+        cand({ conveyorId: 'late', stepNodeId: '1' }),
+        cand({ conveyorId: 'ok', stepNodeId: '2' }),
+        cand({ conveyorId: 'sem-fim', stepNodeId: '3' }),
+      ],
+      new Map(),
+      new Map([
+        ['late', { operationalStatus: 'EM_ANDAMENTO', plannedEndDate: '2026-12-04' }],
+        ['ok', { operationalStatus: 'EM_ANDAMENTO', plannedEndDate: '2026-12-18' }],
+        ['sem-fim', { operationalStatus: 'EM_ANDAMENTO', plannedEndDate: null }],
+      ]),
+      now,
+    )
+    const byId = Object.fromEntries(list.map((c) => [c.conveyorId, c]))
+    expect(byId.late).toMatchObject({ isLate: true, plannedEndDate: '2026-12-04' })
+    expect(byId.ok).toMatchObject({ isLate: false, plannedEndDate: '2026-12-18' })
+    expect(byId['sem-fim']).toMatchObject({ isLate: false, plannedEndDate: null })
+    expect(isKioskV2ConveyorLate('FINALIZADA', '2026-01-01', now)).toBe(false)
+  })
+
   it('normaliza veículo vazio para null', () => {
     const [item] = buildKioskV2ConveyorList([cand({ vehicleLabel: '   ' })], new Map())
     expect(item.vehicleLabel).toBeNull()
+  })
+})
+
+describe('formatKioskV2Responsible', () => {
+  it('prioriza colaboradores e cai para o time', () => {
+    expect(formatKioskV2Responsible(undefined)).toBeNull()
+    expect(formatKioskV2Responsible({ collaborators: ['João'], teams: ['Montagem'] })).toBe('João')
+    expect(formatKioskV2Responsible({ collaborators: ['João', 'Rita'], teams: [] })).toBe('João e Rita')
+    expect(formatKioskV2Responsible({ collaborators: ['João', 'Rita', 'Kadu'], teams: [] })).toBe('João + 2')
+    expect(formatKioskV2Responsible({ collaborators: [], teams: ['Montagem'] })).toBe('Time Montagem')
+    expect(formatKioskV2Responsible({ collaborators: [], teams: [] })).toBeNull()
   })
 })
 
@@ -147,13 +185,18 @@ describe('buildKioskV2Blocks', () => {
         cand({ stepNodeId: 's-a2' }),
         cand({ stepNodeId: 's-b1', isAssignedToMe: false }),
       ],
-      stepRealizedMinutes: new Map([['s-a1', 35]]),
+      stepRealizedMinutes: new Map([['s-a1', 35], ['s-a2', 20]]),
       excessCheckPlannedMinutes: new Map([['s-a1', 40]]),
+      responsibles: new Map([
+        ['s-a1', { collaborators: ['João'], teams: [] }],
+        ['s-b1', { collaborators: [], teams: ['Montagem'] }],
+      ]),
     })
     const [volante, montagem] = blocks
     expect(volante.totalActivities).toBe(2)
     expect(volante.doneActivities).toBe(1)
     expect(volante.myOpenActivities).toBe(1)
+    expect(volante.inProgressActivities).toBe(1)
     const [corte, perfilar] = volante.activities
     expect(corte).toMatchObject({
       stepNodeId: 's-a1',
@@ -163,9 +206,16 @@ describe('buildKioskV2Blocks', () => {
       stepRealizedMinutes: 35,
       excessCheckPlannedMinutes: 40,
       lastSessionCompletionPct: 50,
+      isInProgress: true,
+      responsibleLabel: 'João',
     })
-    expect(perfilar).toMatchObject({ isDone: true, isMine: false })
+    expect(perfilar).toMatchObject({ isDone: true, isMine: false, isInProgress: false })
     expect(montagem.myOpenActivities).toBe(0)
-    expect(montagem.activities[0]).toMatchObject({ isMine: false, canPointTime: false })
+    expect(montagem.activities[0]).toMatchObject({
+      isMine: false,
+      canPointTime: false,
+      isInProgress: false,
+      responsibleLabel: 'Time Montagem',
+    })
   })
 })

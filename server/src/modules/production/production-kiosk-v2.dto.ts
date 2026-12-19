@@ -12,6 +12,10 @@ export type KioskV2ConveyorSummaryApi = {
   myOpenActivities: number
   /** Último apontamento do colaborador nesta esteira (ISO), ou null. */
   myLastEntryAt: string | null
+  /** Fim previsto (YYYY-MM-DD) ou null (sem fim previsto). */
+  plannedEndDate: string | null
+  /** Em atraso pela regra do Painel Operacional (fim previsto < hoje, não finalizada). */
+  isLate: boolean
 }
 
 /** Atividade (STEP) de uma parte do carro. */
@@ -29,6 +33,10 @@ export type KioskV2ActivityApi = {
   myRealizedMinutes: number
   /** Minutos apontados por todos neste STEP (base da regra de excesso no backend). */
   stepRealizedMinutes: number
+  /** Não concluída e com algum apontamento de qualquer colaborador. */
+  isInProgress: boolean
+  /** Responsáveis: colaboradores (principal primeiro) e, sem eles, times. */
+  responsibleLabel: string | null
   /** Previsto do plano publicado para o colaborador (base da regra de excesso), ou null. */
   excessCheckPlannedMinutes: number | null
   lastSessionCompletionPct: number | null
@@ -53,6 +61,7 @@ export type KioskV2BlockApi = {
   rawTitle: string
   totalActivities: number
   doneActivities: number
+  inProgressActivities: number
   myOpenActivities: number
   activities: KioskV2ActivityApi[]
 }
@@ -63,5 +72,10 @@ export type KioskV2ConveyorDetailApi = {
   conveyorCode: string | null
   conveyorName: string
   vehicleLabel: string | null
+  plannedEndDate: string | null
+  isLate: boolean
+  totalActivities: number
+  doneActivities: number
+  inProgressActivities: number
   blocks: KioskV2BlockApi[]
 }

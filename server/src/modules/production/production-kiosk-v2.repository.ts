@@ -7,6 +7,8 @@ export type KioskV2ConveyorHeaderRow = {
   name: string
   vehicle: string | null
   operational_status: string
+  /** Fim previsto (YYYY-MM-DD) extraído do prazo (migration 0055), ou null. */
+  planned_end_date: string | null
 }
 
 /** Nó ativo da estrutura da esteira (OPTION → AREA → STEP). */
@@ -30,7 +32,8 @@ export async function findKioskV2ConveyorHeader(
            cv.code,
            cv.name,
            cv.vehicle,
-           cv.operational_status::text AS operational_status
+           cv.operational_status::text AS operational_status,
+           cv.planned_end_date::text AS planned_end_date
     FROM conveyors cv
     WHERE cv.id = $1::uuid
       AND cv.deleted_at IS NULL
@@ -123,6 +126,75 @@ export async function listPublishedPlanMinutesByStepForCollaborator(
   for (const row of r.rows) {
     const v = row.planned_minutes
     if (v != null && Number.isFinite(v) && v > 0) m.set(row.step_id, Math.floor(v))
+  }
+  return m
+}
+
+/** Fim previsto (YYYY-MM-DD) por esteira — base do selo de atraso (regra do Painel Operacional). */
+export async function findPlannedEndDateByConveyor(
+  pool: pg.Pool,
+  conveyorIds: string[],
+): Promise<Map<string, { operationalStatus: string; plannedEndDate: string | null }>> {
+  if (conveyorIds.length === 0) return new Map()
+  const r = await pool.query<{ id: string; operational_status: string; planned_end_date: string | null }>(
+    `
+    SELECT cv.id::text AS id,
+           cv.operational_status::text AS operational_status,
+           cv.planned_end_date::text AS planned_end_date
+    FROM conveyors cv
+    WHERE cv.id = ANY($1::uuid[])
+      AND cv.deleted_at IS NULL
+    `,
+    [conveyorIds],
+  )
+  const m = new Map<string, { operationalStatus: string; plannedEndDate: string | null }>()
+  for (const row of r.rows) {
+    m.set(row.id, { operationalStatus: row.operational_status, plannedEndDate: row.planned_end_date })
+  }
+  return m
+}
+
+/**
+ * Responsáveis por STEP da esteira, para o colaborador ver quem faz cada atividade
+ * (há dependência entre atividades). Colaboradores (principal primeiro) e times.
+ */
+export async function listStepResponsibleNames(
+  pool: pg.Pool,
+  conveyorId: string,
+): Promise<Map<string, { collaborators: string[]; teams: string[] }>> {
+  const r = await pool.query<{
+    step_id: string
+    assignment_type: string
+    is_primary: boolean
+    collaborator_name: string | null
+    team_name: string | null
+  }>(
+    `
+    SELECT a.conveyor_node_id::text AS step_id,
+           a.assignment_type::text AS assignment_type,
+           COALESCE(a.is_primary, FALSE) AS is_primary,
+           COALESCE(NULLIF(TRIM(c.nickname), ''), c.full_name) AS collaborator_name,
+           t.name AS team_name
+    FROM conveyor_node_assignees a
+    LEFT JOIN collaborators c ON c.id = a.collaborator_id
+    LEFT JOIN teams t ON t.id = a.team_id AND t.deleted_at IS NULL
+    WHERE a.conveyor_id = $1::uuid
+      AND a.deleted_at IS NULL
+    ORDER BY a.conveyor_node_id, a.is_primary DESC, a.order_index NULLS LAST, a.created_at
+    `,
+    [conveyorId],
+  )
+  const m = new Map<string, { collaborators: string[]; teams: string[] }>()
+  for (const row of r.rows) {
+    const cur = m.get(row.step_id) ?? { collaborators: [], teams: [] }
+    if (row.assignment_type === 'TEAM') {
+      const name = row.team_name?.trim()
+      if (name && !cur.teams.includes(name)) cur.teams.push(name)
+    } else {
+      const name = row.collaborator_name?.trim()
+      if (name && !cur.collaborators.includes(name)) cur.collaborators.push(name)
+    }
+    m.set(row.step_id, cur)
   }
   return m
 }
