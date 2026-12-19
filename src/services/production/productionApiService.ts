@@ -17,6 +17,10 @@ import type {
   ProductionWorkQueueResponse,
 } from '../../domain/production/production.types'
 import type { TimeEntryCandidateItem } from '../../domain/my-activities/my-activities.types'
+import type {
+  KioskV2ConveyorDetail,
+  KioskV2ConveyorSummary,
+} from '../../domain/production/kioskV2.types'
 
 const BASE = '/api/v1/production'
 
@@ -494,5 +498,54 @@ export async function createProductionUnassignedTimeEntry(
       })
     }
     throw new ApiError(PRODUCTION_TIME_ENTRY_ERROR_MESSAGE, 503, { cause: e })
+  }
+}
+
+export const PRODUCTION_KIOSK_V2_CONVEYORS_ERROR_MESSAGE =
+  'Não foi possível carregar os carros.'
+export const PRODUCTION_KIOSK_V2_CONVEYOR_ERROR_MESSAGE =
+  'Não foi possível carregar as partes deste carro.'
+
+function rethrowKioskV2Error(e: unknown, message: string): never {
+  if (e instanceof ApiError) {
+    if (e.status === 401) {
+      throw new ApiError('Sua sessão expirou. Entre novamente.', e.status, {
+        code: e.code,
+        cause: e,
+      })
+    }
+    throw new ApiError(message, e.status, { code: e.code, cause: e })
+  }
+  throw new ApiError(message, 503, { cause: e })
+}
+
+/** GET /api/v1/production/me/kiosk-v2/conveyors — Kiosk 2.0: carros com serviço do colaborador. */
+export async function listProductionKioskV2Conveyors(): Promise<KioskV2ConveyorSummary[]> {
+  try {
+    const data = await productionRequestJson<KioskV2ConveyorSummary[]>(
+      'GET',
+      `${BASE}/me/kiosk-v2/conveyors`,
+    )
+    return Array.isArray(data) ? data : []
+  } catch (e) {
+    rethrowKioskV2Error(e, PRODUCTION_KIOSK_V2_CONVEYORS_ERROR_MESSAGE)
+  }
+}
+
+/** GET /api/v1/production/me/kiosk-v2/conveyors/:conveyorId — Kiosk 2.0: partes do carro. */
+export async function getProductionKioskV2Conveyor(
+  conveyorId: string,
+): Promise<KioskV2ConveyorDetail> {
+  try {
+    const data = await productionRequestJson<KioskV2ConveyorDetail>(
+      'GET',
+      `${BASE}/me/kiosk-v2/conveyors/${encodeURIComponent(conveyorId)}`,
+    )
+    if (!data || typeof data !== 'object' || !Array.isArray(data.blocks)) {
+      throw new ApiError(PRODUCTION_KIOSK_V2_CONVEYOR_ERROR_MESSAGE, 500)
+    }
+    return data
+  } catch (e) {
+    rethrowKioskV2Error(e, PRODUCTION_KIOSK_V2_CONVEYOR_ERROR_MESSAGE)
   }
 }

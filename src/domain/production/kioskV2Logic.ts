@@ -1,0 +1,103 @@
+import type { KioskV2Activity, KioskV2Block, KioskV2ConveyorSummary } from './kioskV2.types'
+
+/** Botões de tempo do Kiosk 2.0 (minutos). */
+export const KIOSK_V2_MINUTE_OPTIONS = [15, 30, 45, 60, 90, 120] as const
+
+/** Botões de evolução do Kiosk 2.0 (percentual). */
+export const KIOSK_V2_PROGRESS_OPTIONS = [
+  { pct: 25, hint: 'comecei' },
+  { pct: 50, hint: 'metade' },
+  { pct: 75, hint: 'quase' },
+  { pct: 100, hint: 'terminei' },
+] as const
+
+/** Abaixo disso, concluir pede confirmação (mesma regra do Kiosk atual). */
+export const KIOSK_V2_LOW_PCT_CONFIRM_THRESHOLD = 80
+
+/** "30 min", "1h", "1h30". */
+export function formatKioskV2Minutes(minutes: number | null | undefined): string {
+  if (minutes == null || !Number.isFinite(minutes) || minutes <= 0) return '—'
+  const total = Math.round(minutes)
+  const h = Math.floor(total / 60)
+  const m = total % 60
+  if (h === 0) return `${m} min`
+  return m === 0 ? `${h}h` : `${h}h${String(m).padStart(2, '0')}`
+}
+
+/** "GOL GTS" ou, sem veículo, o nome da esteira. */
+export function resolveKioskV2CarTitle(
+  c: Pick<KioskV2ConveyorSummary, 'vehicleLabel' | 'conveyorName'>,
+): string {
+  return c.vehicleLabel?.trim() || c.conveyorName
+}
+
+export function formatKioskV2MyCount(n: number): string {
+  return n === 1 ? '1 serviço seu' : `${n} serviços seus`
+}
+
+export function formatKioskV2LastEntry(iso: string | null): string {
+  if (!iso) return 'Você ainda não apontou aqui'
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return 'Você ainda não apontou aqui'
+  const label = d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })
+  return `Seu último apontamento: ${label}`
+}
+
+/** Partes visíveis: todas, ou só as que têm serviço do colaborador. */
+export function filterKioskV2Blocks(blocks: KioskV2Block[], showAll: boolean): KioskV2Block[] {
+  return showAll ? blocks : blocks.filter((b) => b.myOpenActivities > 0)
+}
+
+export function kioskV2BlockProgressPct(block: Pick<KioskV2Block, 'doneActivities' | 'totalActivities'>): number {
+  if (block.totalActivities <= 0) return 0
+  return Math.round((block.doneActivities * 100) / block.totalActivities)
+}
+
+export type KioskV2SectorGroup = { sectorTitle: string; activities: KioskV2Activity[] }
+
+/** Serviços abertos do colaborador na parte, agrupados por setor na ordem estrutural. */
+export function groupKioskV2MyActivitiesBySector(block: KioskV2Block): KioskV2SectorGroup[] {
+  const groups: KioskV2SectorGroup[] = []
+  const index = new Map<string, KioskV2SectorGroup>()
+  for (const a of block.activities) {
+    if (!a.isMine || a.isDone) continue
+    let g = index.get(a.sectorTitle)
+    if (!g) {
+      g = { sectorTitle: a.sectorTitle, activities: [] }
+      index.set(a.sectorTitle, g)
+      groups.push(g)
+    }
+    g.activities.push(a)
+  }
+  return groups
+}
+
+/** Serviços abertos de outros colegas na parte. */
+export function countKioskV2OthersOpen(block: KioskV2Block): number {
+  return block.activities.filter((a) => !a.isMine && !a.isDone).length
+}
+
+/** 100% sugere concluir (não conclui sozinho — regra definitiva de 2026-12). */
+export function kioskV2ShouldSuggestComplete(pct: number | null): boolean {
+  return pct === 100
+}
+
+export function kioskV2NeedsLowPctConfirm(markAsDone: boolean, pct: number | null): boolean {
+  return markAsDone && pct != null && pct < KIOSK_V2_LOW_PCT_CONFIRM_THRESHOLD
+}
+
+/**
+ * Entrada das regras de justificativa do Kiosk (`kioskActivityCardLogic`), espelhando a regra do
+ * backend: previsto do plano publicado do colaborador × total apontado no STEP.
+ */
+export function kioskV2JustificationRuleInput(a: KioskV2Activity): {
+  plannedMinutes: number | null
+  realizedMinutes: number
+  requiresOutOfSequenceJustification: boolean
+} {
+  return {
+    plannedMinutes: a.excessCheckPlannedMinutes,
+    realizedMinutes: a.stepRealizedMinutes,
+    requiresOutOfSequenceJustification: a.requiresOutOfSequenceJustification,
+  }
+}

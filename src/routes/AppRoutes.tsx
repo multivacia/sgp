@@ -49,6 +49,7 @@ import { RequireAnyPermission, RequirePermission } from './RequirePermission'
 import { RootRedirect } from './RootRedirect'
 import { ProductionRoutes } from './ProductionRoutes'
 import { KioskRoutes } from './KioskRoutes'
+import { KioskV2Routes } from './KioskV2Routes'
 
 export function AppRoutes() {
   return (
@@ -57,6 +58,7 @@ export function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/app/producao/*" element={<ProductionRoutes />} />
       <Route path="/app/kiosk/*" element={<KioskRoutes />} />
+      <Route path="/app/kiosk-v2/*" element={<KioskV2Routes />} />
 
       <Route element={<RequireAuth />}>
         <Route path="/app/alterar-senha" element={<ChangePasswordPage />} />

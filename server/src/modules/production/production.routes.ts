@@ -17,6 +17,10 @@ import {
 } from './production-extra-time-entries.controller.js'
 import { getProductionTimeEntryCandidates } from './production-time-entry-candidates.controller.js'
 import { postProductionUnassignedTimeEntry } from './production-unassigned-time-entries.controller.js'
+import {
+  getProductionKioskV2Conveyor,
+  getProductionKioskV2Conveyors,
+} from './production-kiosk-v2.controller.js'
 import { requireProductionAuth, requireProductionPinChanged } from './production-auth.middleware.js'
 import { requireKioskToken } from './production-kiosk.middleware.js'
 
@@ -76,6 +80,18 @@ export function productionRouter(): Router {
     requireProductionAuth(),
     requireProductionPinChanged(),
     asyncRoute(getProductionTimeEntryCandidates),
+  )
+  r.get(
+    '/production/me/kiosk-v2/conveyors',
+    requireProductionAuth(),
+    requireProductionPinChanged(),
+    asyncRoute(getProductionKioskV2Conveyors),
+  )
+  r.get(
+    '/production/me/kiosk-v2/conveyors/:conveyorId',
+    requireProductionAuth(),
+    requireProductionPinChanged(),
+    asyncRoute(getProductionKioskV2Conveyor),
   )
   r.post(
     '/production/time-entries/unassigned-exception',
