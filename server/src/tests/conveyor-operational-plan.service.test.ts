@@ -15,6 +15,7 @@ import {
 } from '../modules/conveyor-operational-plan/conveyor-operational-plan.service.js'
 import * as conveyorsRepo from '../modules/conveyors/conveyors.repository.js'
 import * as operationalSettingsService from '../modules/operational-settings/operational-settings.service.js'
+import * as operationalHolidaysRepo from '../modules/operational-settings/operational-holidays.repository.js'
 
 const CONVEYOR_ID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
 const PLAN_ID = 'bbbbbbbb-cccc-dddd-eeee-ffffffffffff'
@@ -26,6 +27,8 @@ const COLLAB_ID = '11111111-2222-3333-4444-555555555555'
 const pool = {} as pg.Pool
 
 function mockDefaultDailyCapacity(minutes: number, source: 'OPERATIONAL_SETTINGS' | 'FALLBACK' = 'OPERATIONAL_SETTINGS') {
+  // feriados-dias-uteis: sem feriados nestes cenários (comportamento seg–sex).
+  vi.spyOn(operationalHolidaysRepo, 'listActiveHolidayDatesFrom').mockResolvedValue(new Set())
   vi.spyOn(operationalSettingsService, 'serviceResolveDefaultOperationalDailyCapacity').mockResolvedValue({
     dailyCapacityMinutes: minutes,
     source,

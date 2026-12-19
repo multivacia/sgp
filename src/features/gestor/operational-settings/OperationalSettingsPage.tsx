@@ -32,6 +32,7 @@ import {
 import { ExtraTimeEntryDescriptionsTab } from './ExtraTimeEntryDescriptionsTab'
 import { TimeEntryJustificationsTab } from './TimeEntryJustificationsTab'
 import { StepAbortReasonsTab } from './StepAbortReasonsTab'
+import { OperationalHolidaysTab } from './OperationalHolidaysTab'
 import { OperationalCapacityTab } from './capacity/OperationalCapacityTab'
 
 type TabId =
@@ -41,6 +42,7 @@ type TabId =
   | 'extraTimeDescriptions'
   | 'timeEntryJustifications'
   | 'stepAbortReasons'
+  | 'holidays'
 
 type ToastState = { message: string; variant: SgpToastVariant } | null
 
@@ -209,6 +211,17 @@ export function OperationalSettingsPage() {
         >
           Motivos de dispensa
         </button>
+        <button
+          type="button"
+          onClick={() => setTab('holidays')}
+          className={`rounded-lg px-4 py-2 text-sm font-bold transition ${
+            tab === 'holidays'
+              ? 'bg-sgp-gold/15 text-sgp-gold ring-1 ring-sgp-gold/35'
+              : 'text-slate-400 hover:bg-white/[0.04]'
+          }`}
+        >
+          Feriados
+        </button>
       </div>
 
       {tab === 'capacity' ? (
@@ -219,6 +232,8 @@ export function OperationalSettingsPage() {
         <TimeEntryJustificationsTab onError={govErr} onToast={pushToast} />
       ) : tab === 'stepAbortReasons' ? (
         <StepAbortReasonsTab onError={govErr} onToast={pushToast} />
+      ) : tab === 'holidays' ? (
+        <OperationalHolidaysTab onError={govErr} onToast={pushToast} />
       ) : tab === 'sectors' ? (
         <section className="mt-6">
           <div className="sgp-panel sgp-panel-hover">

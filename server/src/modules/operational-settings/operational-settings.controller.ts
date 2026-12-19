@@ -312,3 +312,11 @@ export {
   patchStepAbortReasonDeactivate,
   getActiveStepAbortReasonsForSelection,
 } from './step-abort-reasons.controller.js'
+
+export {
+  getOperationalHolidays,
+  postOperationalHoliday,
+  patchOperationalHoliday,
+  patchOperationalHolidayActivate,
+  patchOperationalHolidayDeactivate,
+} from './operational-holidays.controller.js'

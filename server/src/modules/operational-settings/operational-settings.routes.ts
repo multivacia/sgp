@@ -22,6 +22,11 @@ import {
   patchTimeEntryJustificationActivate,
   patchTimeEntryJustificationDeactivate,
   getStepAbortReasons,
+  getOperationalHolidays,
+  postOperationalHoliday,
+  patchOperationalHoliday,
+  patchOperationalHolidayActivate,
+  patchOperationalHolidayDeactivate,
   postStepAbortReason,
   patchStepAbortReason,
   patchStepAbortReasonActivate,
@@ -129,6 +134,20 @@ export function operationalSettingsRouter(): Router {
     ...ap(m),
     asyncRoute(patchTimeEntryJustificationDeactivate),
   )
+
+  r.get('/admin/operational-settings/holidays', ...ap(m), asyncRoute(getOperationalHolidays))
+  r.post('/admin/operational-settings/holidays', ...ap(m), asyncRoute(postOperationalHoliday))
+  r.patch(
+    '/admin/operational-settings/holidays/:id/activate',
+    ...ap(m),
+    asyncRoute(patchOperationalHolidayActivate),
+  )
+  r.patch(
+    '/admin/operational-settings/holidays/:id/deactivate',
+    ...ap(m),
+    asyncRoute(patchOperationalHolidayDeactivate),
+  )
+  r.patch('/admin/operational-settings/holidays/:id', ...ap(m), asyncRoute(patchOperationalHoliday))
 
   r.get(
     '/admin/operational-settings/step-abort-reasons',

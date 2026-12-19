@@ -1,3 +1,5 @@
+import type { HolidaySet } from '../../shared/businessDays.js'
+import { listActiveHolidayDatesFrom } from '../operational-settings/operational-holidays.repository.js'
 import type pg from 'pg'
 import { AppError } from '../../shared/errors/AppError.js'
 import { ErrorCodes } from '../../shared/errors/errorCodes.js'
@@ -540,12 +542,15 @@ function formatIsoDateUtc(d: Date): string {
   return d.toISOString().slice(0, 10)
 }
 
-function resolveEffectivePlannedStartDate(plannedStartDate: string): {
+function resolveEffectivePlannedStartDate(
+  plannedStartDate: string,
+  holidays: HolidaySet,
+): {
   effectivePlannedStartDate: string
   startDateAdjustedToBusinessDay: boolean
 } {
   const requested = parseIsoDateUtc(plannedStartDate)
-  const effective = nextBusinessDayOnOrAfter(requested)
+  const effective = nextBusinessDayOnOrAfter(requested, holidays)
   const effectivePlannedStartDate = formatIsoDateUtc(effective)
   return {
     effectivePlannedStartDate,
@@ -574,14 +579,16 @@ async function buildGenerationPreviewForPlan(
   assertPlanDraft(plan)
 
   const { dailyCapacityMinutes } = await serviceResolveDefaultOperationalDailyCapacity(pool)
+  const holidays = await listActiveHolidayDatesFrom(pool, plannedStartDate)
   const { effectivePlannedStartDate, startDateAdjustedToBusinessDay } =
-    resolveEffectivePlannedStartDate(plannedStartDate)
+    resolveEffectivePlannedStartDate(plannedStartDate, holidays)
 
   const stepRows = await listConveyorStepsForPlanGeneration(pool, conveyorId)
   const generated = buildConveyorOperationalPlanGeneratedItems({
     steps: stepRows.map(mapConveyorPlanGenerationStepInput),
     plannedStartDate,
     dailyCapacityMinutes,
+    holidays,
   })
 
   const existingRows = await listEnrichedItemsForPlan(pool, planId)
@@ -643,11 +650,13 @@ export async function serviceGenerateConveyorOperationalPlanItems(
   const { dailyCapacityMinutes, source: dailyCapacitySource } =
     await serviceResolveDefaultOperationalDailyCapacity(pool)
 
+  const holidays = await listActiveHolidayDatesFrom(pool, body.plannedStartDate)
   const stepRows = await listConveyorStepsForPlanGeneration(pool, conveyorId)
   const generated = buildConveyorOperationalPlanGeneratedItems({
     steps: stepRows.map(mapConveyorPlanGenerationStepInput),
     plannedStartDate: body.plannedStartDate,
     dailyCapacityMinutes,
+    holidays,
   })
 
   const client = await pool.connect()

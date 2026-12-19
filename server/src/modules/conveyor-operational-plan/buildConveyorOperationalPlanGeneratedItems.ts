@@ -1,7 +1,14 @@
 /**
  * Gerador determinístico de itens do Plano Operacional da Esteira (R4-S1).
  * Função pura — sem I/O.
+ * Dias úteis: segunda a sexta, exceto `holidays` (feriados ativos, desde feriados-dias-uteis).
  */
+import {
+  nextBusinessDayAfterUtc,
+  nextBusinessDayOnOrAfterUtc,
+  NO_HOLIDAYS,
+  type HolidaySet,
+} from '../../shared/businessDays.js'
 
 /** Usado apenas em testes do helper puro. */
 export const DEFAULT_DAILY_CAPACITY_MINUTES = 480
@@ -25,6 +32,8 @@ export type BuildConveyorOperationalPlanGeneratedItemsInput = {
   steps: ConveyorPlanGenerationStepInput[]
   plannedStartDate: string
   dailyCapacityMinutes: number
+  /** Feriados ativos (YYYY-MM-DD). Ausente = só fim de semana (comportamento legado). */
+  holidays?: HolidaySet
 }
 
 export type ConveyorOperationalPlanGeneratedItem = {
@@ -45,8 +54,6 @@ export type BuildConveyorOperationalPlanGeneratedItemsResult = {
   warnings: string[]
 }
 
-const MS_PER_DAY = 86_400_000
-
 function parseIsoDate(iso: string): Date {
   const [y, m, d] = iso.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d))
@@ -56,27 +63,14 @@ function formatIsoDate(d: Date): string {
   return d.toISOString().slice(0, 10)
 }
 
-function isWeekendUtc(d: Date): boolean {
-  const day = d.getUTCDay()
-  return day === 0 || day === 6
-}
-
-function addCalendarDays(d: Date, days: number): Date {
-  return new Date(d.getTime() + days * MS_PER_DAY)
-}
-
-/** Próximo dia útil (seg–sex) igual ou posterior a `d`. */
-export function nextBusinessDayOnOrAfter(d: Date): Date {
-  let cur = new Date(d.getTime())
-  while (isWeekendUtc(cur)) {
-    cur = addCalendarDays(cur, 1)
-  }
-  return cur
+/** Próximo dia útil (seg–sex, fora dos feriados informados) igual ou posterior a `d`. */
+export function nextBusinessDayOnOrAfter(d: Date, holidays: HolidaySet = NO_HOLIDAYS): Date {
+  return nextBusinessDayOnOrAfterUtc(d, holidays)
 }
 
 /** Primeiro dia útil estritamente após `d`. */
-export function nextBusinessDayAfter(d: Date): Date {
-  return nextBusinessDayOnOrAfter(addCalendarDays(d, 1))
+export function nextBusinessDayAfter(d: Date, holidays: HolidaySet = NO_HOLIDAYS): Date {
+  return nextBusinessDayAfterUtc(d, holidays)
 }
 
 function sortSteps(steps: ConveyorPlanGenerationStepInput[]): ConveyorPlanGenerationStepInput[] {
@@ -179,9 +173,10 @@ export function buildConveyorOperationalPlanGeneratedItems(
   }
   const sorted = sortSteps(input.steps)
   const globalWarnings: string[] = []
+  const holidays = input.holidays ?? NO_HOLIDAYS
 
   if (sorted.length === 0) {
-    const start = formatIsoDate(nextBusinessDayOnOrAfter(parseIsoDate(input.plannedStartDate)))
+    const start = formatIsoDate(nextBusinessDayOnOrAfter(parseIsoDate(input.plannedStartDate), holidays))
     return {
       items: [],
       plannedEndDate: start,
@@ -189,7 +184,7 @@ export function buildConveyorOperationalPlanGeneratedItems(
     }
   }
 
-  let currentDate = nextBusinessDayOnOrAfter(parseIsoDate(input.plannedStartDate))
+  let currentDate = nextBusinessDayOnOrAfter(parseIsoDate(input.plannedStartDate), holidays)
   let remainingInDay = dailyCapacity
   const items: ConveyorOperationalPlanGeneratedItem[] = []
   let plannedEndDate: string | null = null
@@ -226,7 +221,7 @@ export function buildConveyorOperationalPlanGeneratedItems(
     if (minutes > dailyCapacity) {
       // STEP inteiro em um único dia; não avança por capacidade antes de alocar.
     } else if (minutes > remainingInDay) {
-      currentDate = nextBusinessDayAfter(currentDate)
+      currentDate = nextBusinessDayAfter(currentDate, holidays)
       remainingInDay = dailyCapacity
     }
 

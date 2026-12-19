@@ -303,3 +303,32 @@ describe('nextBusinessDay helpers', () => {
     expect(mon.toISOString().slice(0, 10)).toBe('2026-05-18')
   })
 })
+
+describe('feriados-dias-uteis — geração pula feriados ativos', () => {
+  it('não agenda em feriado e ajusta o início para o próximo dia útil', () => {
+    const { items, plannedEndDate } = buildConveyorOperationalPlanGeneratedItems({
+      steps: [
+        step({ activityNodeId: STEP_A, stepOrderIndex: 0, plannedMinutes: DEFAULT_DAILY_CAPACITY_MINUTES }),
+        step({ activityNodeId: STEP_B, stepOrderIndex: 1, plannedMinutes: DEFAULT_DAILY_CAPACITY_MINUTES }),
+      ],
+      // 08/12/2026 (terça) é feriado no teste; 09/12 (quarta) também.
+      plannedStartDate: '2026-12-08',
+      dailyCapacityMinutes: DEFAULT_DAILY_CAPACITY_MINUTES,
+      holidays: new Set(['2026-12-08', '2026-12-09']),
+    })
+    expect(items.map((i) => i.plannedDate)).toEqual(['2026-12-10', '2026-12-11'])
+    expect(plannedEndDate).toBe('2026-12-11')
+  })
+
+  it('sem feriados informados mantém o comportamento legado (só fim de semana)', () => {
+    const { items } = buildConveyorOperationalPlanGeneratedItems({
+      steps: [step({ activityNodeId: STEP_A, plannedMinutes: 60 })],
+      plannedStartDate: '2026-12-09',
+      dailyCapacityMinutes: DEFAULT_DAILY_CAPACITY_MINUTES,
+    })
+    expect(items[0].plannedDate).toBe('2026-12-09')
+    expect(nextBusinessDayOnOrAfter(new Date('2026-12-09T00:00:00Z'), new Set(['2026-12-09'])).toISOString().slice(0, 10)).toBe('2026-12-10')
+    expect(nextBusinessDayAfter(new Date('2026-12-08T00:00:00Z'), new Set(['2026-12-09'])).toISOString().slice(0, 10)).toBe('2026-12-10')
+  })
+})
+
