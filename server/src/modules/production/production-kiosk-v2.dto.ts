@@ -25,8 +25,10 @@ export type KioskV2ActivityApi = {
   sectorTitle: string
   /** Minutos previstos do STEP (exibição). */
   plannedMinutes: number | null
-  /** STEP concluído ou dispensado. */
+  /** STEP concluído (dispensado não conta como concluído). */
   isDone: boolean
+  /** STEP dispensado (ABORTED): fora do total e das concluídas. */
+  isDismissed: boolean
   /** Atividade apontável do colaborador (mesmo conjunto de time-entry-candidates). */
   isMine: boolean
   /** Minutos apontados pelo colaborador neste STEP. */
@@ -59,8 +61,10 @@ export type KioskV2BlockApi = {
   title: string
   /** Nome original da Tarefa (base do casamento de ícone). */
   rawTitle: string
+  /** Sem as dispensadas. */
   totalActivities: number
   doneActivities: number
+  dismissedActivities: number
   inProgressActivities: number
   myOpenActivities: number
   activities: KioskV2ActivityApi[]
@@ -74,8 +78,10 @@ export type KioskV2ConveyorDetailApi = {
   vehicleLabel: string | null
   plannedEndDate: string | null
   isLate: boolean
+  /** Sem as dispensadas. */
   totalActivities: number
   doneActivities: number
+  dismissedActivities: number
   inProgressActivities: number
   blocks: KioskV2BlockApi[]
 }

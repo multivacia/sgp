@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { KioskV2Activity, KioskV2Block } from './kioskV2.types'
 import {
   filterKioskV2Blocks,
+  formatKioskV2BlockCount,
   formatKioskV2CarProgress,
   formatKioskV2Deadline,
   formatKioskV2LastEntry,
@@ -28,6 +29,7 @@ function act(p: Partial<KioskV2Activity>): KioskV2Activity {
     sectorTitle: 'MONTAGEM',
     plannedMinutes: 30,
     isDone: false,
+    isDismissed: false,
     isMine: true,
     myRealizedMinutes: 0,
     stepRealizedMinutes: 0,
@@ -53,6 +55,7 @@ function block(p: Partial<KioskV2Block>): KioskV2Block {
     rawTitle: '4 - TETO',
     totalActivities: 0,
     doneActivities: 0,
+    dismissedActivities: 0,
     inProgressActivities: 0,
     myOpenActivities: 0,
     activities: [],
@@ -162,9 +165,9 @@ describe('kioskV2Logic', () => {
   })
 
   it('situação da atividade e textos de prazo e progresso do carro', () => {
-    expect(kioskV2ActivityStatus({ isDone: true, isInProgress: false })).toBe('done')
-    expect(kioskV2ActivityStatus({ isDone: false, isInProgress: true })).toBe('in_progress')
-    expect(kioskV2ActivityStatus({ isDone: false, isInProgress: false })).toBe('not_started')
+    expect(kioskV2ActivityStatus({ isDone: true, isDismissed: false, isInProgress: false })).toBe('done')
+    expect(kioskV2ActivityStatus({ isDone: false, isDismissed: false, isInProgress: true })).toBe('in_progress')
+    expect(kioskV2ActivityStatus({ isDone: false, isDismissed: false, isInProgress: false })).toBe('not_started')
     expect(formatKioskV2Deadline({ plannedEndDate: '2026-12-04', isLate: true })).toBe(
       'Em atraso · fim previsto 04/12/2026',
     )
@@ -173,8 +176,26 @@ describe('kioskV2Logic', () => {
     )
     expect(formatKioskV2Deadline({ plannedEndDate: null, isLate: false })).toBe('Sem fim previsto')
     expect(
-      formatKioskV2CarProgress({ doneActivities: 42, totalActivities: 108, inProgressActivities: 20 }),
+      formatKioskV2CarProgress({
+        doneActivities: 42,
+        totalActivities: 108,
+        dismissedActivities: 0,
+        inProgressActivities: 20,
+      }),
     ).toBe('42 de 108 atividades concluídas · 20 em andamento')
+  })
+
+  it('dispensadas ficam fora da contagem e aparecem à parte', () => {
+    expect(kioskV2ActivityStatus({ isDone: false, isDismissed: true, isInProgress: false })).toBe('dismissed')
+    const car = { doneActivities: 0, totalActivities: 75, dismissedActivities: 5, inProgressActivities: 0 }
+    expect(formatKioskV2CarProgress(car)).toBe(
+      '0 de 75 atividades concluídas · 0 em andamento · 5 dispensadas',
+    )
+    expect(formatKioskV2CarProgress({ ...car, dismissedActivities: 1 })).toContain('· 1 dispensada')
+    expect(formatKioskV2BlockCount(car, 'prontas')).toBe('0 de 75 prontas')
+    const all = { ...car, totalActivities: 0 }
+    expect(formatKioskV2BlockCount(all, 'prontas')).toBe('Dispensada')
+    expect(formatKioskV2CarProgress(all)).toBe('Todas as atividades foram dispensadas')
   })
 
   it('100% só sugere concluir; concluir abaixo de 80% pede confirmação', () => {

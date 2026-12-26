@@ -7,12 +7,15 @@ import type {
 } from '../../domain/production/kioskV2.types'
 import {
   filterKioskV2Blocks,
+  formatKioskV2BlockCount,
   formatKioskV2CarProgress,
   formatKioskV2Deadline,
+  formatKioskV2DismissedCount,
   formatKioskV2LastEntry,
   formatKioskV2Minutes,
   formatKioskV2MyCount,
   groupKioskV2ActivitiesBySector,
+  isKioskV2FullyDismissed,
   KIOSK_V2_STATUS_LABEL,
   kioskV2ActivityStatus,
   kioskV2BlockProgressPct,
@@ -45,6 +48,7 @@ type Screen =
 const backButton = 'sgp-cta-secondary min-h-12 shrink-0 px-5'
 
 const STATUS_CLASS: Record<KioskV2ActivityStatus, string> = {
+  dismissed: 'bg-white/[0.06] text-slate-400',
   done: 'bg-emerald-500/15 text-emerald-300',
   in_progress: 'bg-sky-500/15 text-sky-300',
   not_started: 'bg-white/[0.06] text-slate-300',
@@ -290,8 +294,13 @@ export function KioskV2Flow({ collaborator, onExit }: Props) {
                         {mine ? formatKioskV2MyCount(b.myOpenActivities) : 'Sem atividade sua'}
                       </span>
                       <span className="text-sm text-slate-400">
-                        {b.doneActivities} de {b.totalActivities} prontas
+                        {formatKioskV2BlockCount(b, 'prontas')}
                       </span>
+                      {b.dismissedActivities > 0 && !isKioskV2FullyDismissed(b) ? (
+                        <span className="text-sm text-slate-400">
+                          {formatKioskV2DismissedCount(b.dismissedActivities)}
+                        </span>
+                      ) : null}
                       {b.inProgressActivities > 0 ? (
                         <span className="text-sm font-semibold text-sky-300">
                           {b.inProgressActivities} em andamento
@@ -327,9 +336,12 @@ export function KioskV2Flow({ collaborator, onExit }: Props) {
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="text-base text-slate-300">
-                    {block.doneActivities} de {block.totalActivities} concluídas
+                    {formatKioskV2BlockCount(block, 'concluídas')}
                     {block.inProgressActivities > 0
                       ? ` · ${block.inProgressActivities} em andamento`
+                      : ''}
+                    {block.dismissedActivities > 0 && !isKioskV2FullyDismissed(block)
+                      ? ` · ${formatKioskV2DismissedCount(block.dismissedActivities)}`
                       : ''}
                   </span>
                   <button

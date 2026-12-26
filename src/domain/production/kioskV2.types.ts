@@ -23,6 +23,8 @@ export type KioskV2Activity = {
   sectorTitle: string
   plannedMinutes: number | null
   isDone: boolean
+  /** Dispensada: fora do total e das concluídas. */
+  isDismissed: boolean
   isMine: boolean
   myRealizedMinutes: number
   /** Total apontado no STEP por todos (base da regra de excesso no backend). */
@@ -51,8 +53,10 @@ export type KioskV2Block = {
   position: number
   title: string
   rawTitle: string
+  /** Sem as dispensadas. */
   totalActivities: number
   doneActivities: number
+  dismissedActivities: number
   inProgressActivities: number
   myOpenActivities: number
   activities: KioskV2Activity[]
@@ -66,8 +70,10 @@ export type KioskV2ConveyorDetail = {
   vehicleLabel: string | null
   plannedEndDate: string | null
   isLate: boolean
+  /** Sem as dispensadas. */
   totalActivities: number
   doneActivities: number
+  dismissedActivities: number
   inProgressActivities: number
   blocks: KioskV2Block[]
 }

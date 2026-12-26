@@ -218,4 +218,31 @@ describe('buildKioskV2Blocks', () => {
       responsibleLabel: 'Time Montagem',
     })
   })
+
+  it('dispensada sai do total e das concluídas e não fica com o colaborador', () => {
+    const [volante, montagem] = buildKioskV2Blocks({
+      structure: structure.map((n) =>
+        n.id === 's-a1' || n.id === 's-b1' ? { ...n, operational_status: 'ABORTED' } : n,
+      ),
+      candidates: [cand({ stepNodeId: 's-a1' })],
+      stepRealizedMinutes: new Map([['s-a1', 35]]),
+      excessCheckPlannedMinutes: new Map(),
+    })
+    expect(volante).toMatchObject({
+      totalActivities: 1,
+      doneActivities: 1,
+      dismissedActivities: 1,
+      inProgressActivities: 0,
+      myOpenActivities: 0,
+    })
+    expect(volante.activities[0]).toMatchObject({
+      isDone: false,
+      isDismissed: true,
+      isMine: false,
+      isInProgress: false,
+      stepRealizedMinutes: 35,
+    })
+    // tarefa toda dispensada continua na lista e mantém a posição
+    expect(montagem).toMatchObject({ position: 2, totalActivities: 0, doneActivities: 0, dismissedActivities: 1 })
+  })
 })

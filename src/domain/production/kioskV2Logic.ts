@@ -53,6 +53,27 @@ export function kioskV2BlockProgressPct(block: Pick<KioskV2Block, 'doneActivitie
   return Math.round((block.doneActivities * 100) / block.totalActivities)
 }
 
+type KioskV2Counts = Pick<KioskV2Block, 'doneActivities' | 'totalActivities' | 'dismissedActivities'>
+
+/** "1 dispensada", "5 dispensadas" ou null. */
+export function formatKioskV2DismissedCount(n: number): string | null {
+  if (n <= 0) return null
+  return n === 1 ? '1 dispensada' : `${n} dispensadas`
+}
+
+/** Todas as atividades foram dispensadas: não há andamento a mostrar. */
+export function isKioskV2FullyDismissed(
+  c: Pick<KioskV2Counts, 'totalActivities' | 'dismissedActivities'>,
+): boolean {
+  return c.totalActivities === 0 && c.dismissedActivities > 0
+}
+
+/** "2 de 5 prontas" ou, com tudo dispensado, "Dispensada". */
+export function formatKioskV2BlockCount(b: KioskV2Counts, doneLabel: 'prontas' | 'concluídas'): string {
+  if (isKioskV2FullyDismissed(b)) return 'Dispensada'
+  return `${b.doneActivities} de ${b.totalActivities} ${doneLabel}`
+}
+
 export type KioskV2SectorGroup = { sectorTitle: string; activities: KioskV2Activity[] }
 
 /**
@@ -78,16 +99,18 @@ export function groupKioskV2ActivitiesBySector(
   return groups
 }
 
-export type KioskV2ActivityStatus = 'done' | 'in_progress' | 'not_started'
+export type KioskV2ActivityStatus = 'dismissed' | 'done' | 'in_progress' | 'not_started'
 
 export function kioskV2ActivityStatus(
-  a: Pick<KioskV2Activity, 'isDone' | 'isInProgress'>,
+  a: Pick<KioskV2Activity, 'isDone' | 'isDismissed' | 'isInProgress'>,
 ): KioskV2ActivityStatus {
+  if (a.isDismissed) return 'dismissed'
   if (a.isDone) return 'done'
   return a.isInProgress ? 'in_progress' : 'not_started'
 }
 
 export const KIOSK_V2_STATUS_LABEL: Record<KioskV2ActivityStatus, string> = {
+  dismissed: 'Dispensada',
   done: 'Concluída',
   in_progress: 'Em andamento',
   not_started: 'Não iniciada',
@@ -105,9 +128,11 @@ export function formatKioskV2Deadline(
 }
 
 export function formatKioskV2CarProgress(
-  c: { doneActivities: number; totalActivities: number; inProgressActivities: number },
+  c: KioskV2Counts & Pick<KioskV2Block, 'inProgressActivities'>,
 ): string {
-  return `${c.doneActivities} de ${c.totalActivities} atividades concluídas · ${c.inProgressActivities} em andamento`
+  if (isKioskV2FullyDismissed(c)) return 'Todas as atividades foram dispensadas'
+  const dismissed = formatKioskV2DismissedCount(c.dismissedActivities)
+  return `${c.doneActivities} de ${c.totalActivities} atividades concluídas · ${c.inProgressActivities} em andamento${dismissed ? ` · ${dismissed}` : ''}`
 }
 
 /** 100% sugere concluir (não conclui sozinho — regra definitiva de 2026-12). */

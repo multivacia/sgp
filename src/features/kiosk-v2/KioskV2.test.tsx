@@ -35,6 +35,7 @@ function activity(p: Partial<KioskV2Activity> = {}): KioskV2Activity {
     sectorTitle: 'MONTAGEM',
     plannedMinutes: 30,
     isDone: false,
+    isDismissed: false,
     isMine: true,
     myRealizedMinutes: 0,
     stepRealizedMinutes: 0,
@@ -71,6 +72,7 @@ const detail: KioskV2ConveyorDetail = {
   isLate: true,
   totalActivities: 3,
   doneActivities: 1,
+  dismissedActivities: 0,
   inProgressActivities: 0,
   blocks: [
     {
@@ -80,6 +82,7 @@ const detail: KioskV2ConveyorDetail = {
       rawTitle: '5 - CINTOS',
       totalActivities: 2,
       doneActivities: 0,
+      dismissedActivities: 0,
       inProgressActivities: 1,
       myOpenActivities: 1,
       activities: [
@@ -101,6 +104,7 @@ const detail: KioskV2ConveyorDetail = {
       rawTitle: '16 - VOLANTE',
       totalActivities: 1,
       doneActivities: 1,
+      dismissedActivities: 0,
       inProgressActivities: 0,
       myOpenActivities: 0,
       activities: [activity({ stepNodeId: 'step-2', isDone: true, isMine: false })],
@@ -239,5 +243,31 @@ describe('KioskV2Flow', () => {
     await screen.findByText(/Atividade concluída: 30 min · 100%/)
     expect(mocks.playSuccessSound).toHaveBeenCalledWith(true)
     expect(mocks.getProductionKioskV2Conveyor).toHaveBeenCalledTimes(2)
+  })
+
+  it('mostra dispensadas à parte, sem contar como prontas', async () => {
+    const dismissed = activity({ stepNodeId: 'd1', activityTitle: 'Costurar quebra-sol', isDismissed: true, isMine: false })
+    mocks.getProductionKioskV2Conveyor.mockResolvedValue({
+      ...detail,
+      totalActivities: 1,
+      doneActivities: 0,
+      dismissedActivities: 2,
+      inProgressActivities: 0,
+      blocks: [
+        { ...detail.blocks[0], totalActivities: 1, dismissedActivities: 1, inProgressActivities: 0, activities: [activity(), dismissed] },
+        { ...detail.blocks[1], title: 'QUEBRA-SOL', totalActivities: 0, doneActivities: 0, dismissedActivities: 1, activities: [{ ...dismissed, stepNodeId: 'd2' }] },
+      ],
+    } satisfies KioskV2ConveyorDetail)
+    render(<KioskV2Flow collaborator={collaborator} onExit={vi.fn()} />)
+    fireEvent.click(await screen.findByRole('button', { name: /GOL GTI/ }))
+    expect(await screen.findByText('0 de 1 atividades concluídas · 0 em andamento · 2 dispensadas')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /CINTOS.*0 de 1 prontas.*1 dispensada/ })).toBeTruthy()
+    expect(screen.getByText('Dispensada')).toBeTruthy()
+    expect(screen.queryByText(/0 de 0/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /CINTOS/ }))
+    expect(await screen.findByText('Costurar quebra-sol')).toBeTruthy()
+    expect(screen.getByText('Dispensada')).toBeTruthy()
+    expect(screen.queryByText('Concluída')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Costurar quebra-sol/ })).toBeNull()
   })
 })

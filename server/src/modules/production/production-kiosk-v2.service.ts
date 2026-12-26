@@ -106,8 +106,6 @@ export function stripTaskNumberPrefix(name: string): string {
   return cleaned || name.trim()
 }
 
-const DONE_STATUSES = new Set(['COMPLETED', 'ABORTED'])
-
 /** "João", "João e Maria", "João + 2" ou, sem colaborador, "Time Montagem". */
 export function formatKioskV2Responsible(
   r: { collaborators: string[]; teams: string[] } | undefined,
@@ -159,7 +157,9 @@ export function buildKioskV2Blocks(input: {
         .sort(byOrder)
       for (const step of steps) {
         const cand = candidateByStep.get(step.id)
-        const isDone = DONE_STATUSES.has(step.operational_status ?? '')
+        const isDone = step.operational_status === 'COMPLETED'
+        const isDismissed = step.operational_status === 'ABORTED'
+        const isClosed = isDone || isDismissed
         const stepRealized = input.stepRealizedMinutes.get(step.id) ?? 0
         activities.push({
           stepNodeId: step.id,
@@ -167,10 +167,11 @@ export function buildKioskV2Blocks(input: {
           sectorTitle: area.name.trim(),
           plannedMinutes: step.planned_minutes,
           isDone,
-          isMine: Boolean(cand) && !isDone,
+          isDismissed,
+          isMine: Boolean(cand) && !isClosed,
           myRealizedMinutes: cand?.realizedMinutes ?? 0,
           stepRealizedMinutes: stepRealized,
-          isInProgress: !isDone && stepRealized > 0,
+          isInProgress: !isClosed && stepRealized > 0,
           responsibleLabel: formatKioskV2Responsible(input.responsibles?.get(step.id)),
           excessCheckPlannedMinutes: input.excessCheckPlannedMinutes.get(step.id) ?? null,
           lastSessionCompletionPct: cand?.lastSessionCompletionPct ?? null,
@@ -193,8 +194,9 @@ export function buildKioskV2Blocks(input: {
       position: index + 1,
       title: stripTaskNumberPrefix(opt.name),
       rawTitle: opt.name.trim(),
-      totalActivities: activities.length,
+      totalActivities: activities.filter((a) => !a.isDismissed).length,
       doneActivities: activities.filter((a) => a.isDone).length,
+      dismissedActivities: activities.filter((a) => a.isDismissed).length,
       inProgressActivities: activities.filter((a) => a.isInProgress).length,
       myOpenActivities: activities.filter((a) => a.isMine).length,
       activities,
@@ -248,6 +250,7 @@ export async function serviceGetKioskV2Conveyor(
     isLate: isKioskV2ConveyorLate(header.operational_status, header.planned_end_date),
     totalActivities: blocks.reduce((t, b) => t + b.totalActivities, 0),
     doneActivities: blocks.reduce((t, b) => t + b.doneActivities, 0),
+    dismissedActivities: blocks.reduce((t, b) => t + b.dismissedActivities, 0),
     inProgressActivities: blocks.reduce((t, b) => t + b.inProgressActivities, 0),
     blocks,
   }
