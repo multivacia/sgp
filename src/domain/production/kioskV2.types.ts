@@ -1,6 +1,6 @@
 import type { ProductionWorkQueuePreviousOpenActivity } from './production.types'
 
-/** GET /api/v1/production/me/kiosk-v2/conveyors — carro com serviço do colaborador. */
+/** GET /api/v1/production/me/kiosk-v2/conveyors — carro com atividade do colaborador. */
 export type KioskV2ConveyorSummary = {
   conveyorId: string
   conveyorCode: string | null
@@ -44,7 +44,7 @@ export type KioskV2Activity = {
   allPreviousOpenActivities: ProductionWorkQueuePreviousOpenActivity[]
 }
 
-/** Parte do carro (Tarefa). */
+/** Tarefa do carro. */
 export type KioskV2Block = {
   taskNodeId: string
   /** Posição real da Tarefa na esteira (1..N). */

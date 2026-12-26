@@ -211,7 +211,7 @@ describe('KioskV2TimeEntryForm', () => {
 })
 
 describe('KioskV2Flow', () => {
-  it('navega carro → partes → serviço → apontamento, toca o som e mostra o aviso', async () => {
+  it('navega carro → tarefas → atividade → apontamento, toca o som e mostra o aviso', async () => {
     render(<KioskV2Flow collaborator={collaborator} onExit={vi.fn()} />)
     expect(await screen.findByText('Em atraso · fim previsto 04/12/2026')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /GOL GTI/ }))
@@ -220,7 +220,7 @@ describe('KioskV2Flow', () => {
     await screen.findByText('CINTOS')
     expect(screen.getByText('1 de 3 atividades concluídas · 0 em andamento')).toBeTruthy()
     expect(screen.getByText('VOLANTE')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Esconder partes sem serviço meu' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Esconder tarefas sem atividade minha' }))
     expect(screen.queryByText('VOLANTE')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: /CINTOS/ }))

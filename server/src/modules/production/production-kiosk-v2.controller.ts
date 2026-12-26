@@ -9,7 +9,7 @@ import {
 
 const conveyorParamsSchema = z.object({ conveyorId: z.string().uuid() })
 
-/** GET /production/me/kiosk-v2/conveyors — carros com serviço apontável do colaborador. */
+/** GET /production/me/kiosk-v2/conveyors — carros com atividade apontável do colaborador. */
 export async function getProductionKioskV2Conveyors(req: Request, res: Response): Promise<void> {
   const pool = req.app.locals.pool as pg.Pool
   const session = req.productionSession!
@@ -17,7 +17,7 @@ export async function getProductionKioskV2Conveyors(req: Request, res: Response)
   res.status(200).json(ok(items))
 }
 
-/** GET /production/me/kiosk-v2/conveyors/:conveyorId — partes do carro e atividades. */
+/** GET /production/me/kiosk-v2/conveyors/:conveyorId — tarefas do carro e atividades. */
 export async function getProductionKioskV2Conveyor(req: Request, res: Response): Promise<void> {
   const pool = req.app.locals.pool as pg.Pool
   const session = req.productionSession!

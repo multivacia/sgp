@@ -32,7 +32,7 @@ export function resolveKioskV2CarTitle(
 }
 
 export function formatKioskV2MyCount(n: number): string {
-  return n === 1 ? '1 serviço seu' : `${n} serviços seus`
+  return n === 1 ? '1 atividade sua' : `${n} atividades suas`
 }
 
 export function formatKioskV2LastEntry(iso: string | null): string {
@@ -43,7 +43,7 @@ export function formatKioskV2LastEntry(iso: string | null): string {
   return `Seu último apontamento: ${label}`
 }
 
-/** Partes visíveis: todas, ou só as que têm serviço do colaborador. */
+/** Tarefas visíveis: todas, ou só as que têm atividade do colaborador. */
 export function filterKioskV2Blocks(blocks: KioskV2Block[], showAll: boolean): KioskV2Block[] {
   return showAll ? blocks : blocks.filter((b) => b.myOpenActivities > 0)
 }
@@ -56,8 +56,8 @@ export function kioskV2BlockProgressPct(block: Pick<KioskV2Block, 'doneActivitie
 export type KioskV2SectorGroup = { sectorTitle: string; activities: KioskV2Activity[] }
 
 /**
- * Atividades da parte agrupadas por setor, na ordem estrutural (há dependência entre elas).
- * `onlyMine`: só os serviços abertos do colaborador.
+ * Atividades da tarefa agrupadas por setor, na ordem estrutural (há dependência entre elas).
+ * `onlyMine`: só as atividades abertas do colaborador.
  */
 export function groupKioskV2ActivitiesBySector(
   block: KioskV2Block,

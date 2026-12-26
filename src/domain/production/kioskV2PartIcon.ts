@@ -1,5 +1,5 @@
 /**
- * Kiosk 2.0 — ícone da parte do carro a partir do nome da Tarefa.
+ * Kiosk 2.0 — ícone da Tarefa do carro a partir do nome dela.
  *
  * Os nomes de Tarefa variam por modelo ("VOLANTE GOL GTI - REVESTIR COURO", "16 - VOLANTE"),
  * mas a peça aparece no nome. O casamento é por palavra-chave, sem acento e sem maiúscula,

@@ -504,7 +504,7 @@ export async function createProductionUnassignedTimeEntry(
 export const PRODUCTION_KIOSK_V2_CONVEYORS_ERROR_MESSAGE =
   'Não foi possível carregar os carros.'
 export const PRODUCTION_KIOSK_V2_CONVEYOR_ERROR_MESSAGE =
-  'Não foi possível carregar as partes deste carro.'
+  'Não foi possível carregar as tarefas deste carro.'
 
 function rethrowKioskV2Error(e: unknown, message: string): never {
   if (e instanceof ApiError) {
@@ -519,7 +519,7 @@ function rethrowKioskV2Error(e: unknown, message: string): never {
   throw new ApiError(message, 503, { cause: e })
 }
 
-/** GET /api/v1/production/me/kiosk-v2/conveyors — Kiosk 2.0: carros com serviço do colaborador. */
+/** GET /api/v1/production/me/kiosk-v2/conveyors — Kiosk 2.0: carros com atividade do colaborador. */
 export async function listProductionKioskV2Conveyors(): Promise<KioskV2ConveyorSummary[]> {
   try {
     const data = await productionRequestJson<KioskV2ConveyorSummary[]>(
@@ -532,7 +532,7 @@ export async function listProductionKioskV2Conveyors(): Promise<KioskV2ConveyorS
   }
 }
 
-/** GET /api/v1/production/me/kiosk-v2/conveyors/:conveyorId — Kiosk 2.0: partes do carro. */
+/** GET /api/v1/production/me/kiosk-v2/conveyors/:conveyorId — Kiosk 2.0: tarefas do carro. */
 export async function getProductionKioskV2Conveyor(
   conveyorId: string,
 ): Promise<KioskV2ConveyorDetail> {

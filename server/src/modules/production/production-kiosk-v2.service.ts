@@ -120,7 +120,7 @@ export function formatKioskV2Responsible(
   return null
 }
 
-/** Monta as partes do carro (OPTION), com setores (AREA) e atividades (STEP) na ordem estrutural. */
+/** Monta as tarefas do carro (OPTION), com setores (AREA) e atividades (STEP) na ordem estrutural. */
 export function buildKioskV2Blocks(input: {
   structure: KioskV2StructureNodeRow[]
   candidates: TimeEntryCandidateItemApi[]

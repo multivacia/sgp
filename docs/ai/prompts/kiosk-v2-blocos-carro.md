@@ -1,4 +1,4 @@
-# kiosk-v2-blocos-carro — Kiosk 2.0: apontamento por carro e partes do carro
+# kiosk-v2-blocos-carro — Kiosk 2.0: apontamento por carro e tarefas do carro
 
 **Origem:** reunião com a gestora da Bravo em 18/12/2026. Os líderes (tapeceiros experientes,
 pouco familiarizados com computador) não encontram a atividade na lista de apontamento.
@@ -16,10 +16,10 @@ Fluxo, sem digitação:
 1. **Colaborador + PIN**: reaproveita a grade de colaboradores, o PIN e a troca de PIN do Kiosk atual.
 2. **Carro**: esteiras em `A_INICIAR`/`EM_ANDAMENTO` com atividade apontável do colaborador. Ordem:
    último apontamento do colaborador na esteira (mais recente primeiro), depois mais atividades.
-3. **Partes do carro** (Tarefas / nós `OPTION`): grade com ícone, posição real do bloco,
-   "N serviços seus" e "N de M prontos". Partes sem serviço do colaborador aparecem apagadas;
+3. **Tarefas do carro** (nós `OPTION`): grade com ícone, posição real do bloco,
+   "N atividades suas" e "N de M prontas". Tarefas sem atividade do colaborador aparecem apagadas;
    botão para esconder/exibir todas.
-4. **Serviços** (atividades / `STEP`) da parte, agrupados por setor (`AREA`), só os do colaborador e em aberto.
+4. **Atividades** (`STEP`) da tarefa, agrupadas por setor (`AREA`), só as do colaborador e em aberto.
 5. **Apontar**: data de realização, tempo por botões (15, 30, 45, 60, 90, 120 min ou outro valor),
    evolução em 4 botões (25, 50, 75, 100%), justificativa quando exigida (fora de sequência ou acima do previsto),
    **Salvar apontamento** e **Salvar e concluir atividade**.
@@ -32,7 +32,7 @@ Fluxo, sem digitação:
 - Conclusão abaixo de 80% pede confirmação (mesma regra do Kiosk atual).
 - **Som de sucesso sempre ligado** após salvar (duas notas) e após concluir (três notas).
 - **Posição real do bloco**: o número exibido é a posição da Tarefa na esteira (1..N), não o número digitado no nome.
-- Ícone da parte: casamento por palavra-chave no nome da Tarefa (sem acento/maiúscula); sem casamento → ícone genérico.
+- Ícone da Tarefa: casamento por palavra-chave no nome (sem acento/maiúscula); sem casamento → ícone genérico.
 
 ## Regras preservadas
 

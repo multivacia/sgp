@@ -15,7 +15,7 @@ type KioskScreen =
 
 /**
  * Kiosk 2.0 — mesmo acesso do Kiosk atual (colaborador + PIN), com apontamento por
- * carro → parte do carro → serviço. O Kiosk atual (`/app/kiosk`) não é alterado.
+ * carro → tarefa do carro → atividade. O Kiosk atual (`/app/kiosk`) não é alterado.
  */
 export function KioskV2Page() {
   const [screen, setScreen] = useState<KioskScreen>({ view: 'grid' })

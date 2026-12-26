@@ -1,6 +1,6 @@
 import type { TimeEntryCandidatePreviousOpenApi } from '../my-activities/my-activities.dto.js'
 
-/** Item de GET /production/me/kiosk-v2/conveyors — um carro com serviço do colaborador. */
+/** Item de GET /production/me/kiosk-v2/conveyors — um carro com atividade do colaborador. */
 export type KioskV2ConveyorSummaryApi = {
   conveyorId: string
   conveyorCode: string | null
@@ -18,7 +18,7 @@ export type KioskV2ConveyorSummaryApi = {
   isLate: boolean
 }
 
-/** Atividade (STEP) de uma parte do carro. */
+/** Atividade (STEP) de uma tarefa do carro. */
 export type KioskV2ActivityApi = {
   stepNodeId: string
   activityTitle: string
@@ -50,7 +50,7 @@ export type KioskV2ActivityApi = {
   allPreviousOpenActivities: TimeEntryCandidatePreviousOpenApi[]
 }
 
-/** Parte do carro (Tarefa / OPTION). */
+/** Tarefa do carro (OPTION). */
 export type KioskV2BlockApi = {
   taskNodeId: string
   /** Posição real da Tarefa na esteira (1..N). */

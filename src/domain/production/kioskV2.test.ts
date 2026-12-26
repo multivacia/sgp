@@ -115,8 +115,8 @@ describe('kioskV2Logic', () => {
   })
 
   it('contagem no singular e no plural', () => {
-    expect(formatKioskV2MyCount(1)).toBe('1 serviço seu')
-    expect(formatKioskV2MyCount(3)).toBe('3 serviços seus')
+    expect(formatKioskV2MyCount(1)).toBe('1 atividade sua')
+    expect(formatKioskV2MyCount(3)).toBe('3 atividades suas')
   })
 
   it('último apontamento em data de São Paulo', () => {
@@ -124,13 +124,13 @@ describe('kioskV2Logic', () => {
     expect(formatKioskV2LastEntry('2026-12-04T15:13:31.001Z')).toBe('Seu último apontamento: 04/12/2026')
   })
 
-  it('esconde partes sem serviço do colaborador quando pedido', () => {
+  it('esconde tarefas sem atividade do colaborador quando pedido', () => {
     const blocks = [block({ taskNodeId: 'a', myOpenActivities: 2 }), block({ taskNodeId: 'b' })]
     expect(filterKioskV2Blocks(blocks, true)).toHaveLength(2)
     expect(filterKioskV2Blocks(blocks, false).map((b) => b.taskNodeId)).toEqual(['a'])
   })
 
-  it('progresso da parte por atividades concluídas', () => {
+  it('progresso da tarefa por atividades concluídas', () => {
     expect(kioskV2BlockProgressPct({ doneActivities: 5, totalActivities: 17 })).toBe(29)
     expect(kioskV2BlockProgressPct({ doneActivities: 0, totalActivities: 0 })).toBe(0)
   })

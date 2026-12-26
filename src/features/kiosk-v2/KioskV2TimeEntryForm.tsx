@@ -172,7 +172,7 @@ export function KioskV2TimeEntryForm({
 
       {needsOos ? (
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-amber-100">
-          <p className="font-semibold">Existem serviços anteriores ainda em aberto.</p>
+          <p className="font-semibold">Existem atividades anteriores ainda em aberto.</p>
           {activity.allPreviousOpenActivities.length > 0 ? (
             <ul className="mt-1 list-inside list-disc text-sm">
               {activity.allPreviousOpenActivities.map((p) => (
@@ -238,7 +238,7 @@ export function KioskV2TimeEntryForm({
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-bold text-white">2. Quanto deste serviço já está pronto?</h2>
+        <h2 className="text-lg font-bold text-white">2. Quanto desta atividade já está pronto?</h2>
         <div className="grid grid-cols-4 gap-3">
           {KIOSK_V2_PROGRESS_OPTIONS.map((o) => (
             <button

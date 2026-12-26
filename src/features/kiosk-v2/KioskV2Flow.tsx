@@ -97,7 +97,7 @@ export function KioskV2Flow({ collaborator, onExit }: Props) {
     try {
       setDetail(await getProductionKioskV2Conveyor(conveyorId))
     } catch (e) {
-      setDetailError(errorMessage(e, 'Não foi possível carregar as partes deste carro.'))
+      setDetailError(errorMessage(e, 'Não foi possível carregar as tarefas deste carro.'))
     } finally {
       setDetailLoading(false)
     }
@@ -186,7 +186,7 @@ export function KioskV2Flow({ collaborator, onExit }: Props) {
                 <p className="text-lg text-slate-400">Carregando seus carros…</p>
               ) : cars.length === 0 ? (
                 <p className="text-lg text-slate-400">
-                  Você não tem serviço em aberto em nenhum carro agora.
+                  Você não tem atividade em aberto em nenhum carro agora.
                 </p>
               ) : (
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3">
@@ -230,7 +230,7 @@ export function KioskV2Flow({ collaborator, onExit }: Props) {
                   {detailError}
                 </p>
               ) : (
-                <p className="text-lg text-slate-400">Carregando as partes do carro…</p>
+                <p className="text-lg text-slate-400">Carregando as tarefas do carro…</p>
               )}
             </div>
           ) : null}
@@ -246,7 +246,7 @@ export function KioskV2Flow({ collaborator, onExit }: Props) {
                     {carTitle} · {detail.conveyorName}
                   </h1>
                   <p className="text-sm text-slate-400">
-                    Escolha a parte do carro. As coloridas têm serviço seu.
+                    Escolha a tarefa do carro. As coloridas têm atividade sua.
                   </p>
                 </div>
                 <button
@@ -254,7 +254,7 @@ export function KioskV2Flow({ collaborator, onExit }: Props) {
                   onClick={() => setShowAll((v) => !v)}
                   className="min-h-12 rounded-xl border border-sky-600/60 bg-sky-950/40 px-4 text-sm font-bold text-sky-100"
                 >
-                  {showAll ? 'Esconder partes sem serviço meu' : 'Mostrar todas as partes'}
+                  {showAll ? 'Esconder tarefas sem atividade minha' : 'Mostrar todas as tarefas'}
                 </button>
               </div>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-white/[0.07] bg-white/[0.03] px-4 py-3 text-base text-slate-200">
@@ -287,10 +287,10 @@ export function KioskV2Flow({ collaborator, onExit }: Props) {
                         {b.title}
                       </span>
                       <span className={`text-sm ${mine ? 'font-bold text-sgp-gold' : 'text-slate-400'}`}>
-                        {mine ? formatKioskV2MyCount(b.myOpenActivities) : 'Sem serviço seu'}
+                        {mine ? formatKioskV2MyCount(b.myOpenActivities) : 'Sem atividade sua'}
                       </span>
                       <span className="text-sm text-slate-400">
-                        {b.doneActivities} de {b.totalActivities} prontos
+                        {b.doneActivities} de {b.totalActivities} prontas
                       </span>
                       {b.inProgressActivities > 0 ? (
                         <span className="text-sm font-semibold text-sky-300">
@@ -315,12 +315,12 @@ export function KioskV2Flow({ collaborator, onExit }: Props) {
               <>
                 <div className="flex flex-wrap items-center gap-4">
                   <button type="button" onClick={() => go({ view: 'blocks' })} className={backButton}>
-                    ‹ Partes
+                    ‹ Tarefas
                   </button>
                   <img src={resolveKioskV2PartIconUrl(block.rawTitle)} alt="" className="h-16 w-16" />
                   <div className="min-w-[200px] flex-1">
                     <p className="text-sm text-slate-400">
-                      {carTitle} · parte {block.position}
+                      {carTitle} · tarefa {block.position}
                     </p>
                     <h1 className="font-heading text-2xl font-bold text-white">{block.title}</h1>
                   </div>
@@ -341,7 +341,7 @@ export function KioskV2Flow({ collaborator, onExit }: Props) {
                   </button>
                 </div>
                 {groupKioskV2ActivitiesBySector(block, onlyMine).length === 0 ? (
-                  <p className="text-lg text-slate-400">Você não tem serviço em aberto nesta parte.</p>
+                  <p className="text-lg text-slate-400">Você não tem atividade em aberto nesta tarefa.</p>
                 ) : (
                   groupKioskV2ActivitiesBySector(block, onlyMine).map((g) => (
                     <section key={g.sectorTitle} className="flex flex-col gap-2.5">
@@ -371,7 +371,7 @@ export function KioskV2Flow({ collaborator, onExit }: Props) {
                               <span className="flex flex-1 flex-col gap-1">
                                 <span className="flex flex-wrap items-center gap-2">
                                   <span className="rounded-lg bg-sgp-gold/20 px-2.5 py-1 text-xs font-extrabold text-sgp-gold">
-                                    Seu
+                                    Sua
                                   </span>
                                   {statusChip}
                                 </span>
@@ -386,7 +386,7 @@ export function KioskV2Flow({ collaborator, onExit }: Props) {
                                 </span>
                                 {a.requiresOutOfSequenceJustification ? (
                                   <span className="text-sm text-amber-300">
-                                    Há serviços anteriores em aberto
+                                    Há atividades anteriores em aberto
                                   </span>
                                 ) : null}
                               </span>
@@ -404,7 +404,7 @@ export function KioskV2Flow({ collaborator, onExit }: Props) {
                             <span className="flex flex-wrap items-center gap-2">
                               {a.isMine ? (
                                 <span className="rounded-lg bg-sgp-gold/20 px-2.5 py-1 text-xs font-extrabold text-sgp-gold">
-                                  Seu
+                                  Sua
                                 </span>
                               ) : null}
                               {statusChip}
@@ -425,7 +425,7 @@ export function KioskV2Flow({ collaborator, onExit }: Props) {
               </>
             ) : (
               <button type="button" onClick={() => go({ view: 'blocks' })} className={backButton}>
-                ‹ Partes
+                ‹ Tarefas
               </button>
             )
           ) : null}

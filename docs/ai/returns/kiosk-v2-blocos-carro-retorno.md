@@ -147,6 +147,16 @@ Ressalvas do incremento:
 - A regra de atraso marca carro com tudo concluído, mas não finalizado (ex.: Fusca Vermelha OS 7744, 13/13). Fica como está, por decisão do usuário.
 - A visão da gestão no tablet (só leitura, com tempo e eficiência) ficou no mockup do canvas e não foi implementada.
 
+## Incremento 3 — "Tarefa" e "atividade" nos textos (2026-12-26)
+
+Decisão do usuário: a fábrica já usa "Tarefa", então os textos do Kiosk 2.0 passam a usar o mesmo termo.
+
+- Textos de tela, mensagens de erro, comentários e a spec trocados de "parte(s)" para "tarefa(s)". Sem mudança de comportamento, rota, contrato de API ou banco.
+- "Serviço(s)" virou "atividade(s)", com a concordância ajustada (ex.: "3 atividades suas", "2 de 5 prontas", selo "Sua").
+- Os registros dos incrementos anteriores neste arquivo mantêm o termo antigo, como histórico.
+- `NovaEsteiraBlocoManual.tsx` e `NovaEsteiraOrigemCards.tsx` ainda dizem "partes", mas nenhuma tela os importa. Não foram alterados.
+- Validação: testes do frontend do Kiosk 2.0 e de produção e `eslint` nos mesmos caminhos: OK. No backend só mudaram comentários; testes do backend não executados.
+
 ## Estado final
 
 - `git status`: limpo após o commit (ver resposta final).
